@@ -58,6 +58,9 @@ target_include_directories(niri_test PRIVATE src tests)
 add_library(power_test OBJECT tests/power_test.cpp)
 target_include_directories(power_test PRIVATE src tests)
 
+add_library(system_test OBJECT tests/system_test.cpp)
+target_include_directories(system_test PRIVATE src tests)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
 
