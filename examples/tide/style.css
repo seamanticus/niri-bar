@@ -8,9 +8,13 @@
 @define-color coral   #ff7f6b;
 
 * {
-	font-family: 'Atkinson Hyperlegible', 'JetBrainsMono Nerd Font Propo';
+	/* The symbols (moon, waves, notes) need the Nerd Font: the first installed family draws every glyph. */
+	font-family: 'JetBrainsMono Nerd Font Propo';
 	font-size: 15px;
 }
+
+/* Plain text gets the legible face. */
+#window, #clock, #cpu, #memory, #temperature { font-family: 'Atkinson Hyperlegible', 'JetBrainsMono Nerd Font Propo'; }
 
 window#niri-bar {
 	background-image: linear-gradient(@deep, @abyss);

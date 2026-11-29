@@ -31,10 +31,11 @@ To install one, copy both files to `~/.config/niri-bar/` as `config.jsonc` (or
 
 ## Fonts
 
-Most bars use **JetBrainsMono Nerd Font Propo** for their icons. *paper* uses
-**Kreon** (falling back to Liberation Serif), *aurora* uses **Inter**, and *tide*
-uses **Atkinson Hyperlegible**. A family that isn't installed falls through to the
-next one in `font-family`.
+Every bar draws its icons with **JetBrainsMono Nerd Font Propo**. *paper* sets its
+text in **Kreon** (else Liberation Serif), *aurora* its window title and clock in
+**Liberation Sans**, and *tide* its text labels in **Atkinson Hyperlegible**. niri-bar uses the
+first *installed* family in `font-family` for every character of a label (there is
+no per-glyph fallback), so the examples only give icon-free labels a different face.
 
 ## Scripts
 

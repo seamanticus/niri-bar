@@ -8,10 +8,14 @@
 @define-color rose   #ff8fa3;
 
 * {
-	font-family: 'Inter', 'JetBrainsMono Nerd Font Propo';
+	/* Icons need the Nerd Font: the first installed family draws every glyph. */
+	font-family: 'JetBrainsMono Nerd Font Propo';
 	font-size: 14px;
 	font-weight: 500;
 }
+
+/* Text-only labels get the humanist face. */
+#window, #clock, #language { font-family: 'Liberation Sans', 'JetBrainsMono Nerd Font Propo'; }
 
 window#niri-bar {
 	background-color: transparent;
