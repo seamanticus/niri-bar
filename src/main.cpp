@@ -1,0 +1,327 @@
+// niri-bar: a status bar for niri.
+//   niri-bar [-c CONFIG] [-s STYLE]
+// Defaults: $XDG_CONFIG_HOME/niri-bar/config and style.css (~/.config/niri-bar/...).
+
+#include <poll.h>
+#include <signal.h>
+#include <sys/signalfd.h>
+#include <sys/timerfd.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <array>
+#include <cerrno>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <optional>
+#include <print>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "config/bar.hpp"
+#include "draw.hpp"
+#include "fd.hpp"
+#include "file.hpp"
+#include "layout.hpp"
+#include "modules/bar.hpp"
+#include "paint.hpp"
+#include "process.hpp"
+#include "style/css.hpp"
+#include "text/library.hpp"
+#include "wl/client.hpp"
+#include "wl/io.hpp"
+
+namespace {
+
+using namespace nbar;
+
+std::string config_dir() {
+  if (const char* x = std::getenv("XDG_CONFIG_HOME"); x && *x) return std::string{x} + "/niri-bar";
+  if (const char* h = std::getenv("HOME")) return std::string{h} + "/.config/niri-bar";
+  return ".";
+}
+
+std::optional<std::string> read_text(const std::string& path) {
+  auto bytes = read_file(path.c_str());
+  if (!bytes) return std::nullopt;
+  return std::string{bytes->begin(), bytes->end()};
+}
+
+void report(const std::string& path, const config::Diagnostic& d, std::string_view kind) {
+  std::println(stderr, "{}:{}:{}: {}: {}", path, d.line, d.column, kind, d.message);
+}
+
+// Runs an interval script once, unless the previous run is still going.
+void run(modules::Custom& m) {
+  if (m.child || !m.cfg.exec) return;
+  m.collected.clear();
+  m.eof = false;
+  m.status.reset();
+  m.child = Child::spawn(*m.cfg.exec);
+  if (!m.child) m.failed = true;
+}
+
+// Starts (or restarts) a continuous script.
+void start(modules::Custom& m) {
+  if (!m.cfg.exec) return;
+  m.child.reset();
+  m.lines = modules::LineBuffer{};
+  m.eof = false;
+  m.status.reset();
+  m.child = Child::spawn(*m.cfg.exec);
+  if (!m.child) m.failed = true;
+}
+
+// Interval mode finishes once the output is closed and the process reaped, in either order.
+// Returns whether the module changed.
+bool finish_if_done(modules::Custom& m) {
+  if (!m.child || !m.eof || !m.status) return false;
+  const int status = *m.status;
+  m.child.reset();
+  if (m.continuous()) {
+    m.failed = status != 0;
+    return m.failed;
+  }
+  m.failed = status != 0;
+  m.output = m.cfg.return_type == modules::ReturnType::json ? modules::parse_json_output(m.collected)
+                                                            : std::optional{modules::parse_plain_output(m.collected)};
+  return true;
+}
+
+// Reads what the script printed so far; returns whether the module changed.
+bool drain(modules::Custom& m) {
+  bool changed = false;
+  std::array<char, 4096> buf{};
+  for (;;) {
+    const auto n = ::read(m.child->out(), buf.data(), buf.size());
+    if (n < 0 && errno == EINTR) continue;
+    if (n < 0) break;  // EAGAIN: wait for more
+    if (n == 0) {
+      m.eof = true;
+      m.child->close_out();
+      break;
+    }
+    const std::string_view data{buf.data(), static_cast<std::size_t>(n)};
+    if (m.continuous()) {
+      for (const auto& line : m.lines.feed(data)) {
+        auto out = m.cfg.return_type == modules::ReturnType::json ? modules::parse_json_output(line)
+                                                                  : std::optional{modules::parse_plain_output(line)};
+        if (out) m.output = std::move(out), m.failed = false, changed = true;
+      }
+    } else if (m.collected.size() < 1024 * 1024) {
+      m.collected += data;
+    }
+  }
+  return finish_if_done(m) || changed;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  std::string config_path = config_dir() + "/config", style_path = config_dir() + "/style.css";
+  for (int i = 1; i < argc; ++i) {
+    const std::string_view a = argv[i];
+    if ((a == "-c" || a == "-s") && i + 1 < argc) (a == "-c" ? config_path : style_path) = argv[++i];
+    else {
+      std::println(stderr, "usage: {} [-c CONFIG] [-s STYLE]", argv[0]);
+      return 2;
+    }
+  }
+
+  const auto config_text = read_text(config_path);
+  if (!config_text) {
+    std::println(stderr, "cannot read {}: {}", config_path, std::strerror(errno));
+    return 1;
+  }
+  std::vector<config::Diagnostic> warnings;
+  auto cfg = config::load(*config_text, warnings);
+  if (!cfg) {
+    report(config_path, cfg.error(), "error");
+    return 1;
+  }
+  auto bar = modules::build(*cfg, warnings);
+  if (!bar) {
+    report(config_path, bar.error(), "error");
+    return 1;
+  }
+  for (const auto& w : warnings) report(config_path, w, "warning");
+
+  warnings.clear();
+  const auto style_text = read_text(style_path);
+  if (!style_text) std::println(stderr, "cannot read {}: {}; drawing unstyled", style_path, std::strerror(errno));
+  auto sheet = style::parse(style_text.value_or(""), warnings);
+  if (!sheet) {
+    report(style_path, sheet.error(), "error");
+    return 1;
+  }
+  for (const auto& w : warnings) report(style_path, w, "warning");
+
+  text::Library fonts{text::scan(text::font_dirs())};
+
+  // Signals arrive on a signalfd; SIGRTMIN+N refreshes custom modules with "signal": N.
+  sigset_t signals;
+  ::sigemptyset(&signals);
+  for (const int s : {SIGCHLD, SIGINT, SIGTERM, SIGHUP}) ::sigaddset(&signals, s);
+  for (int s = SIGRTMIN; s <= SIGRTMAX; ++s) ::sigaddset(&signals, s);
+  ::sigprocmask(SIG_BLOCK, &signals, nullptr);
+  ::signal(SIGPIPE, SIG_IGN);
+  const Fd sigfd{::signalfd(-1, &signals, SFD_CLOEXEC | SFD_NONBLOCK)};
+  const Fd timer{::timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK)};
+  if (!sigfd || !timer) {
+    std::println(stderr, "cannot create the signal or timer fd: {}", std::strerror(errno));
+    return 1;
+  }
+
+  const auto styled_tree = [&] {
+    auto root = modules::tree(*bar);
+    std::vector<style::Node> path;
+    layout::cascade(*sheet, root, path);
+    return root;
+  };
+
+  // The configured height, or the text's natural height when none is set.
+  const std::int32_t height = bar->settings.height.value_or(std::max(1, [&] {
+    auto root = styled_tree();
+    return draw::natural_height(root, fonts);
+  }()));
+
+  const Fd sock = wl::connect_display();
+  if (!sock) {
+    std::println(stderr, "cannot connect to the Wayland display: {}", std::strerror(errno));
+    return 1;
+  }
+  wl::Client wl{wl::Options{height, bar->settings.exclusive, bar->settings.position == config::Position::bottom,
+                            bar->settings.layer}};
+  wl.start();
+
+  std::time_t now = std::time(nullptr);
+  for (auto& m : bar->modules) {
+    if (auto* c = std::get_if<modules::Clock>(&m)) modules::update_clock(*c, now);
+    if (auto* c = std::get_if<modules::Custom>(&m)) {
+      if (c->continuous()) start(*c);
+      else run(*c), c->next_run = now + *c->cfg.interval;
+    }
+  }
+
+  std::vector<wl::Pool> pools;
+  std::optional<layout::Widget> styled;  // recomputed when a module changes
+  std::array<std::uint8_t, 8192> buf{};
+  for (;;) {
+    if (!styled) {
+      styled = styled_tree();
+      wl.invalidate();
+    }
+    for (const auto& t : wl.targets()) {
+      if (t.new_pool) {
+        std::erase_if(pools, [&](const wl::Pool& p) { return p.output == t.output; });
+        auto p = wl::make_pool(t.output, t.pool_size);
+        if (!p) {
+          std::println(stderr, "cannot allocate {} bytes of shared memory", t.pool_size);
+          return 1;
+        }
+        pools.push_back(std::move(*p));
+      }
+      const auto pool = std::ranges::find(pools, t.output, &wl::Pool::output);
+      const auto frame = pool->map.bytes().subspan(t.offset, t.pool_size / 2);
+      std::span<std::uint32_t> px{reinterpret_cast<std::uint32_t*>(frame.data()), frame.size() / 4};
+      paint::Canvas canvas{px, t.width, t.height};
+      draw::frame(canvas, *styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
+      wl.present(t, pool->fd.get());
+    }
+    if (!wl::flush(sock.get(), wl.take())) {
+      std::println(stderr, "lost the Wayland connection");
+      return 1;
+    }
+    std::erase_if(pools, [&](const wl::Pool& p) { return !wl.alive(p.output); });
+
+    // One timer for everything: the next clock tick or interval run, whichever is first.
+    now = std::time(nullptr);
+    std::time_t due = now + 3600;
+    for (const auto& m : bar->modules) {
+      if (const auto* c = std::get_if<modules::Clock>(&m)) due = std::min(due, c->seconds ? now + 1 : (now / 60 + 1) * 60);
+      if (const auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous()) due = std::min(due, c->next_run);
+    }
+    const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
+    ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at, nullptr);
+
+    std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0}};
+    std::vector<std::size_t> owners;
+    for (std::size_t i = 0; i < bar->modules.size(); ++i)
+      if (const auto* c = std::get_if<modules::Custom>(&bar->modules[i]); c && c->child && c->child->out() >= 0)
+        fds.push_back({c->child->out(), POLLIN, 0}), owners.push_back(i);
+    if (::poll(fds.data(), fds.size(), -1) < 0) {
+      if (errno == EINTR) continue;
+      std::println(stderr, "poll: {}", std::strerror(errno));
+      return 1;
+    }
+
+    if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+      const auto n = ::recv(sock.get(), buf.data(), buf.size(), MSG_DONTWAIT);
+      if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
+        std::println(stderr, "the compositor closed the connection");
+        return 1;
+      }
+      if (n > 0) wl.receive(std::span{buf}.first(static_cast<std::size_t>(n)));
+      if (wl.phase() == wl::Phase::failed) {
+        std::println(stderr, "{}", wl.error());
+        return 1;
+      }
+    }
+
+    for (std::size_t k = 0; k < owners.size(); ++k)
+      if (fds[3 + k].revents & (POLLIN | POLLHUP | POLLERR))
+        if (drain(std::get<modules::Custom>(bar->modules[owners[k]]))) styled.reset();
+
+    if (fds[2].revents & POLLIN) {
+      std::uint64_t expirations = 0;
+      (void)::read(timer.get(), &expirations, sizeof expirations);  // ECANCELED after a clock change: recompute below
+      now = std::time(nullptr);
+      for (auto& m : bar->modules) {
+        if (auto* c = std::get_if<modules::Clock>(&m)) {
+          const auto before = c->text;
+          modules::update_clock(*c, now);
+          if (c->text != before) styled.reset();
+        }
+        if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {
+          run(*c);
+          c->next_run = now + *c->cfg.interval;
+        }
+      }
+    }
+
+    if (fds[1].revents & POLLIN) {
+      signalfd_siginfo si{};
+      while (::read(sigfd.get(), &si, sizeof si) == sizeof si) {
+        const int s = static_cast<int>(si.ssi_signo);
+        if (s == SIGINT || s == SIGTERM || s == SIGHUP) return 0;
+        if (s == SIGCHLD) {
+          int status = 0;
+          pid_t pid = 0;
+          while ((pid = ::waitpid(-1, &status, WNOHANG)) > 0) {
+            for (auto& m : bar->modules) {
+              auto* c = std::get_if<modules::Custom>(&m);
+              if (!c || !c->child || c->child->pid() != pid) continue;
+              c->child->reaped();
+              c->status = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+              // A continuous script may exit before its last output is read.
+              if ((c->child->out() >= 0 ? drain(*c) : finish_if_done(*c))) styled.reset();
+            }
+          }
+          continue;
+        }
+        for (auto& m : bar->modules)
+          if (auto* c = std::get_if<modules::Custom>(&m); c && c->cfg.signal && s == SIGRTMIN + *c->cfg.signal) {
+            if (c->continuous()) start(*c);
+            else run(*c);
+          }
+      }
+    }
+  }
+}

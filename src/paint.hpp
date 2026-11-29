@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 #include "text/raster.hpp"
 
@@ -62,6 +63,24 @@ class Canvas {
       d = premultiply({lerp(top.r, bottom.r, row), lerp(top.g, bottom.g, row), lerp(top.b, bottom.b, row),
                        lerp(top.a, bottom.a, row)});
     });
+  }
+
+  // Blends a linear gradient over the rectangle. vertical runs top to bottom, else left to right;
+  // reverse swaps the ends.
+  constexpr void blend_gradient(std::int32_t x, std::int32_t y, std::int32_t w, std::int32_t h, Rgba from, Rgba to,
+                                bool vertical, bool reverse) {
+    if (reverse) std::swap(from, to);
+    const std::int32_t span = std::max(1, (vertical ? h : w) - 1);
+    const auto lerp = [&](std::uint8_t a, std::uint8_t b, std::int32_t at) {
+      return static_cast<std::uint8_t>((a * (span - at) + b * at + span / 2) / span);
+    };
+    for (std::int32_t row = std::max(0, -y); row < h && y + row < h_; ++row)
+      for (std::int32_t col = std::max(0, -x); col < w && x + col < w_; ++col) {
+        const std::int32_t at = std::min(vertical ? row : col, span);
+        const Rgba c{lerp(from.r, to.r, at), lerp(from.g, to.g, at), lerp(from.b, to.b, at), lerp(from.a, to.a, at)};
+        auto& d = px_[index(x + col, y + row)];
+        d = over(premultiply(c), d);
+      }
   }
 
   // Blends c over the rectangle.

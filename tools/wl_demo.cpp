@@ -2,95 +2,29 @@
 //   niri-bar-wl FONT.ttf 'TEXT'
 // The colours are those of the #niri-bar rule in tests/data/style.css.
 
-#include <fcntl.h>
 #include <poll.h>
-#include <sys/mman.h>
-#include <sys/socket.h>
-#include <sys/un.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
-#include <optional>
 #include <print>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "fd.hpp"
 #include "file.hpp"
-#include "mapping.hpp"
 #include "paint.hpp"
 #include "text/font.hpp"
 #include "text/raster.hpp"
 #include "text/utf8.hpp"
 #include "wl/client.hpp"
+#include "wl/io.hpp"
 
 namespace {
-
-using nbar::Fd;
-
-Fd connect_wayland() {
-  const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-  const char* display = std::getenv("WAYLAND_DISPLAY");
-  if (!display) display = "wayland-0";
-  std::string path = display[0] == '/' ? display : std::string{runtime ? runtime : ""} + "/" + display;
-  sockaddr_un addr{};
-  addr.sun_family = AF_UNIX;
-  if ((display[0] != '/' && !runtime) || path.size() >= sizeof addr.sun_path) return Fd{};
-  std::memcpy(addr.sun_path, path.data(), path.size());
-  Fd fd{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)};
-  if (!fd || ::connect(fd.get(), reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0) return Fd{};
-  return fd;
-}
-
-// All fds ride on the first sendmsg; the compositor queues them until a message takes one.
-bool flush(int sock, const nbar::wl::Outbox& out) {
-  std::span<const std::uint8_t> bytes{out.bytes};
-  std::span<const int> fds{out.fds};
-  while (!bytes.empty()) {
-    iovec iov{const_cast<std::uint8_t*>(bytes.data()), bytes.size()};
-    msghdr msg{};
-    msg.msg_iov = &iov;
-    msg.msg_iovlen = 1;
-    alignas(cmsghdr) std::array<char, CMSG_SPACE(sizeof(int) * 28)> control{};
-    if (!fds.empty()) {
-      if (fds.size() > 28) return false;
-      msg.msg_control = control.data();
-      msg.msg_controllen = CMSG_SPACE(sizeof(int) * fds.size());
-      cmsghdr* c = CMSG_FIRSTHDR(&msg);
-      c->cmsg_level = SOL_SOCKET;
-      c->cmsg_type = SCM_RIGHTS;
-      c->cmsg_len = CMSG_LEN(sizeof(int) * fds.size());
-      std::memcpy(CMSG_DATA(c), fds.data(), sizeof(int) * fds.size());
-    }
-    const auto n = ::sendmsg(sock, &msg, MSG_NOSIGNAL);
-    if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) return false;
-    bytes = bytes.subspan(static_cast<std::size_t>(n));
-    fds = {};
-  }
-  return true;
-}
-
-struct Pool {
-  std::uint32_t output;
-  Fd fd;
-  nbar::Mapping map;
-};
-
-std::optional<Pool> make_pool(std::uint32_t output, std::size_t size) {
-  Fd fd{::memfd_create("niri-bar", MFD_CLOEXEC | MFD_ALLOW_SEALING)};
-  if (!fd || ::ftruncate(fd.get(), static_cast<off_t>(size)) != 0) return std::nullopt;
-  ::fcntl(fd.get(), F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_SEAL);  // the compositor may rely on the size
-  nbar::Mapping map{fd.get(), size};
-  if (!map) return std::nullopt;
-  return Pool{output, std::move(fd), std::move(map)};
-}
 
 void draw(std::span<std::uint8_t> frame, const nbar::wl::Target& t, const nbar::text::Font& font,
           const std::vector<char32_t>& text) {
@@ -137,35 +71,35 @@ int main(int argc, char** argv) {
   }
   const auto text = nbar::text::decode_utf8(argv[2]);
 
-  const Fd sock = connect_wayland();
+  const nbar::Fd sock = nbar::wl::connect_display();
   if (!sock) {
     std::println(stderr, "cannot connect to the Wayland display: {}", std::strerror(errno));
     return 1;
   }
   nbar::wl::Client wl{nbar::wl::Options{}};
   wl.start();
-  std::vector<Pool> pools;
+  std::vector<nbar::wl::Pool> pools;
   std::array<std::uint8_t, 4096> buf{};
   for (;;) {
     for (const auto& t : wl.targets()) {
       if (t.new_pool) {
-        std::erase_if(pools, [&](const Pool& p) { return p.output == t.output; });
-        auto p = make_pool(t.output, t.pool_size);
+        std::erase_if(pools, [&](const nbar::wl::Pool& p) { return p.output == t.output; });
+        auto p = nbar::wl::make_pool(t.output, t.pool_size);
         if (!p) {
           std::println(stderr, "cannot allocate {} bytes of shared memory", t.pool_size);
           return 1;
         }
         pools.push_back(std::move(*p));
       }
-      const auto it = std::ranges::find(pools, t.output, &Pool::output);
+      const auto it = std::ranges::find(pools, t.output, &nbar::wl::Pool::output);
       draw(it->map.bytes().subspan(t.offset, t.pool_size / 2), t, *font, text);
       wl.present(t, it->fd.get());
     }
-    if (!flush(sock.get(), wl.take())) {
+    if (!nbar::wl::flush(sock.get(), wl.take())) {
       std::println(stderr, "lost the Wayland connection");
       return 1;
     }
-    std::erase_if(pools, [&](const Pool& p) { return !wl.alive(p.output); });
+    std::erase_if(pools, [&](const nbar::wl::Pool& p) { return !wl.alive(p.output); });
 
     pollfd p{sock.get(), POLLIN, 0};
     if (::poll(&p, 1, -1) < 0) {
