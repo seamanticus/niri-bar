@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "fd.hpp"
@@ -35,6 +36,13 @@ namespace nbar {
     if (data.size() + static_cast<std::size_t>(n) > max_size) return std::nullopt;
     data.insert(data.end(), buf.begin(), buf.begin() + n);
   }
+}
+
+// The file as text; nullopt as read_file.
+[[nodiscard]] inline std::optional<std::string> read_text(const std::string& path) {
+  auto b = read_file(path.c_str());
+  if (!b) return std::nullopt;
+  return std::string{b->begin(), b->end()};
 }
 
 }  // namespace nbar

@@ -33,6 +33,9 @@ struct AdapterFiles {
   friend constexpr bool operator==(const AdapterFiles&, const AdapterFiles&) = default;
 };
 
+// Waybar's battery fields; timeTo and eta are its tooltip's (they show in a label too).
+inline constexpr std::string_view battery_fields[] = {"", "capacity", "power", "icon", "time", "cycles", "health", "timeTo", "eta"};
+
 struct BatteryOptions {
   bool design_capacity = false;
   std::optional<std::int32_t> full_at = std::nullopt;

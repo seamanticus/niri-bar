@@ -54,11 +54,6 @@ std::string config_dir() {
   return ".";
 }
 
-std::optional<std::string> read_text(const std::string& path) {
-  auto bytes = read_file(path.c_str());
-  if (!bytes) return std::nullopt;
-  return std::string{bytes->begin(), bytes->end()};
-}
 
 void report(const std::string& path, const config::Diagnostic& d, std::string_view kind) {
   std::println(stderr, "{}:{}:{}: {}: {}", path, d.line, d.column, kind, d.message);
@@ -245,6 +240,12 @@ int main(int argc, char** argv) {
       c->next_read = now + 1;  // a second reading one second on gives the first usage
     }
     if (auto* x = std::get_if<modules::Memory>(&m)) (void)sys::refresh(*x, now);
+    if (auto* n = std::get_if<modules::Network>(&m)) {
+      if (!n->live->open()) std::println(stderr, "{}: cannot open rtnetlink: {}", n->name.id, std::strerror(errno));
+      else if (!n->live->genl) std::println(stderr, "{}: no nl80211: wifi details stay empty", n->name.id);
+      n->live->sample();
+      n->next_read = now + n->cfg.interval.value_or(60);
+    }
     if (auto* t = std::get_if<modules::Thermometer>(&m)) {
       sys::locate(*t);
       if (!t->path) std::println(stderr, "{}: no temperature source matches the config", t->name.id);
@@ -315,6 +316,7 @@ int main(int argc, char** argv) {
       if (const auto* x = std::get_if<modules::Cpu>(&m)) due = std::min(due, x->next_read);
       if (const auto* x = std::get_if<modules::Memory>(&m)) due = std::min(due, x->next_read);
       if (const auto* x = std::get_if<modules::Thermometer>(&m)) due = std::min(due, x->next_read);
+      if (const auto* x = std::get_if<modules::Network>(&m)) due = std::min(due, x->next_read);
       if (const auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read) due = std::min(due, b->next_read);
     }
     const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
@@ -323,9 +325,17 @@ int main(int argc, char** argv) {
     std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0},
                             {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}};
     std::vector<std::size_t> owners;
+    // Network sockets come after the scripts' pipes; each entry: (module, is_genl).
+    std::vector<std::pair<std::size_t, bool>> net_owners;
     for (std::size_t i = 0; i < bar->modules.size(); ++i)
       if (const auto* c = std::get_if<modules::Custom>(&bar->modules[i]); c && c->child && c->child->out() >= 0)
         fds.push_back({c->child->out(), POLLIN, 0}), owners.push_back(i);
+    const std::size_t net_base = fds.size();
+    for (std::size_t i = 0; i < bar->modules.size(); ++i)
+      if (const auto* n = std::get_if<modules::Network>(&bar->modules[i])) {
+        if (n->live->rt) fds.push_back({n->live->rt.get(), POLLIN, 0}), net_owners.emplace_back(i, false);
+        if (n->live->genl) fds.push_back({n->live->genl.get(), POLLIN, 0}), net_owners.emplace_back(i, true);
+      }
     if (::poll(fds.data(), fds.size(), -1) < 0) {
       if (errno == EINTR) continue;
       std::println(stderr, "poll: {}", std::strerror(errno));
@@ -389,6 +399,18 @@ int main(int argc, char** argv) {
       }
     }
 
+    for (std::size_t k = 0; k < net_owners.size(); ++k) {
+      if (!(fds[net_base + k].revents & POLLIN)) continue;
+      auto* n = std::get_if<modules::Network>(&bar->modules[net_owners[k].first]);
+      if (!n) continue;
+      if (net_owners[k].second) n->live->on_genl();
+      else n->live->on_rt();
+      if (n->live->client.state().changed) {
+        n->live->client.state().changed = false;
+        stale = true;
+      }
+    }
+
     if (fds[4].revents & POLLIN) {
       std::array<char, 8192> msg{};
       bool power = false, light = false, replugged = false;
@@ -426,6 +448,11 @@ int main(int argc, char** argv) {
         if (auto* x = std::get_if<modules::Cpu>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* x = std::get_if<modules::Memory>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* x = std::get_if<modules::Thermometer>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
+        if (auto* x = std::get_if<modules::Network>(&m); x && x->next_read <= now) {
+          x->live->sample();  // bandwidth always moves, so the label is redrawn each interval
+          x->next_read = now + x->cfg.interval.value_or(60);
+          stale = true;
+        }
         if (auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read && b->next_read <= now && sys::refresh(*b, now))
           stale = true;
         if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {

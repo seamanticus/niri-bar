@@ -15,6 +15,7 @@
 #include "layout.hpp"
 #include "modules/bar.hpp"
 #include "modules/modules.hpp"
+#include "modules/network.hpp"
 #include "modules/system.hpp"
 #include "style/css.hpp"
 
@@ -245,7 +246,7 @@ constexpr std::string config_string() {
   return s;
 }
 
-// evidence: witnesses (every clock, custom, group, battery, backlight, cpu, memory and temperature section of the real config)
+// evidence: witnesses (every clock, custom, group, battery, backlight, cpu, memory, temperature and network section of the real config)
 constexpr bool real_sections() {
   std::vector<config::Diagnostic> w;
   const auto text = config_string();
@@ -266,7 +267,7 @@ constexpr bool real_sections() {
       fmt = m->format;
     } else if (name.kind == "battery") {
       if (!modules::detail::section_with_state_formats<modules::BatteryConfig>(*c, s.key, w)) return false;
-      if (modules::detail::check_formats(*c, s.key, {"", "capacity", "power", "icon", "time", "cycles", "health"})) return false;
+      if (modules::detail::check_formats(*c, s.key, modules::battery_fields)) return false;
       ++power;
     } else if (name.kind == "backlight") {
       if (!modules::detail::section_with_state_formats<modules::BacklightConfig>(*c, s.key, w)) return false;
@@ -288,12 +289,17 @@ constexpr bool real_sections() {
           t->input_filename != "temp1_input" || t->critical_threshold != 90)
         return false;
       ++system;
+    } else if (name.kind == "network") {
+      auto n = modules::detail::section_with_state_formats<modules::NetworkConfig>(*c, s.key, w);
+      if (!n || modules::detail::check_formats(*c, s.key, modules::network_fields) || n->min_length != 16 || n->interval != 5)
+        return false;
+      ++system;
     } else if (name.kind == "group") {
       if (!config::read<modules::GroupConfig>(s.value, s.key, w)) return false;
     }
     if (fmt && !format::Template::parse(*fmt)) return false;
   }
-  return customs == 1 && power == 2 && system == 3 && w.empty();
+  return customs == 1 && power == 2 && system == 4 && w.empty();
 }
 static_assert(real_sections());
 

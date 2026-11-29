@@ -22,11 +22,7 @@ namespace nbar::sys {
 inline constexpr const char* power_supply_dir = "/sys/class/power_supply";
 inline constexpr const char* backlight_dir = "/sys/class/backlight";
 
-[[nodiscard]] inline std::optional<std::string> read_text(const std::string& path) {
-  auto b = read_file(path.c_str());
-  if (!b) return std::nullopt;
-  return std::string{b->begin(), b->end()};
-}
+using nbar::read_text;
 
 // Entry names of a sysfs class directory, without . and ..
 [[nodiscard]] inline std::vector<std::string> entries(const char* dir) {

@@ -9,6 +9,7 @@
 #include <expected>
 #include <initializer_list>
 #include <span>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -25,6 +26,8 @@
 #include "modules/niri.hpp"
 #include "modules/power.hpp"
 #include "modules/system.hpp"
+#include "modules/network.hpp"
+#include "net/live.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
 
@@ -87,14 +90,14 @@ struct BatteryConfig : LabelKeys {
   bool full_at_plugged = false;
   std::optional<std::int32_t> interval;  // seconds between rereads; uevents also reread at once
   json::Value states, events;
-  std::optional<std::string> format_time;
+  std::optional<std::string> format_time, format_eta;
 };
 
 struct Battery {
   Name name;
   BatteryConfig cfg;
   json::Value section;  // the raw section, for the format-<status>-<state> keys
-  format::Template time_fmt;
+  format::Template time_fmt, eta_fmt;
   std::optional<std::string> dir, adapter;  // /sys/class/power_supply/<name>
   BatteryInfo info;
   std::string state, last_event;
@@ -141,8 +144,16 @@ struct Thermometer {
   std::time_t next_read = 0;
 };
 
+struct Network {
+  Name name;
+  NetworkConfig cfg;
+  json::Value section;
+  std::unique_ptr<net::Live> live;  // the sockets; a pointer so the module stays movable
+  std::time_t next_read = 0;
+};
+
 using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language, Battery, Backlight, Cpu, Memory,
-                            Thermometer>;
+                            Thermometer, Network>;
 
 struct Bar {
   config::Bar settings;
@@ -172,8 +183,9 @@ template <class T>
   return config::read<T>(v ? *v : empty, key, warnings);
 }
 
-// Like section(), for modules whose formats are keyed by state: format-<x> keys other than
-// format-icons and format-time are taken as such and not reported as unknown.
+// Like section(), for modules whose formats are keyed by state: format-<x> and
+// tooltip-format-<x> keys (other than format-icons and format-time) are taken as such and
+// not reported as unknown.
 template <class T>
 [[nodiscard]] constexpr std::expected<T, config::Diagnostic> section_with_state_formats(const config::Config& c,
                                                                                std::string_view key,
@@ -182,7 +194,9 @@ template <class T>
   json::Value::Object kept;
   if (v && v->object())
     for (const auto& m : *v->object())
-      if (!m.key.starts_with("format-") || m.key == "format-icons" || m.key == "format-time") kept.push_back(m);
+      if (!(m.key.starts_with("format-") || m.key.starts_with("tooltip-format-")) || m.key == "format-icons" ||
+          m.key == "format-time" || m.key == "format-eta")
+        kept.push_back(m);
   const json::Value filtered{std::move(kept), v ? v->line : 1, v ? v->column : 1};
   return config::read<T>(filtered, key, warnings);
 }
@@ -222,8 +236,9 @@ template <class T>
   const json::Value* v = c.section(key);
   if (!v || !v->object()) return std::nullopt;
   for (const auto& m : *v->object()) {
-    if (!(m.key == "format" || m.key.starts_with("format-")) || m.key == "format-icons" || m.key == "format-time" ||
-        !m.value.string())
+    const bool is_format = m.key == "format" || m.key.starts_with("format-") || m.key == "tooltip-format" ||
+                           m.key.starts_with("tooltip-format-");
+    if (!is_format || m.key == "format-icons" || m.key == "format-time" || m.key == "format-eta" || !m.value.string())
       continue;
     auto t = templ(c, key, *m.value.string(), "", fields, false, also);
     if (!t) return config::Diagnostic{m.value.line, m.value.column, m.key + ": " + t.error().message};
@@ -277,13 +292,15 @@ template <class T>
     if (name.kind == "battery") {
       auto cfg = detail::section_with_state_formats<BatteryConfig>(c, key, warnings);
       if (!cfg) return std::unexpected{cfg.error()};
-      if (auto e = detail::check_formats(c, key, {"", "capacity", "power", "icon", "time", "cycles", "health"}))
+      if (auto e = detail::check_formats(c, key, battery_fields))
         return std::unexpected{*e};
       auto time_fmt = detail::templ(c, key, cfg->format_time, "{H} h {M} min", {"H", "M", "m"}, false);
       if (!time_fmt) return std::unexpected{time_fmt.error()};
       if (cfg->interval && *cfg->interval <= 0) return std::unexpected{detail::error_at(c, key, "interval: expected 1 or more seconds")};
+      auto eta_fmt = detail::templ(c, key, cfg->format_eta, "{:%H:%M}", std::initializer_list<std::string_view>{}, true);
+      if (!eta_fmt) return std::unexpected{eta_fmt.error()};
       Battery b;
-      b.name = name, b.cfg = std::move(*cfg), b.time_fmt = std::move(*time_fmt);
+      b.name = name, b.cfg = std::move(*cfg), b.time_fmt = std::move(*time_fmt), b.eta_fmt = std::move(*eta_fmt);
       if (const auto* v = c.section(key)) b.section = *v;
       bar.modules.push_back(std::move(b));
       return bar.modules.size() - 1;
@@ -334,6 +351,18 @@ template <class T>
         if (raw) m.section = *raw;
         bar.modules.push_back(std::move(m));
       }
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "network") {
+      auto cfg = detail::section_with_state_formats<NetworkConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (auto e = detail::check_formats(c, key, network_fields)) return std::unexpected{*e};
+      if (cfg->interval && *cfg->interval <= 0) return std::unexpected{detail::error_at(c, key, "interval: expected 1 or more seconds")};
+      Network m;
+      m.name = name, m.cfg = std::move(*cfg);
+      if (const auto* raw = c.section(key)) m.section = *raw;
+      m.live = std::make_unique<net::Live>(m.cfg.interface);
+      bar.modules.push_back(std::move(m));
       return bar.modules.size() - 1;
     }
     if (name.kind == "clock") {
@@ -420,6 +449,21 @@ inline void update_clock(Clock& c, std::time_t now) {
       [](const std::string&) { return std::string{}; }));
 }
 
+// Waybar's {timeTo}: "Empty in <time>" discharging, "Full in <time>" charging, else the status.
+[[nodiscard]] inline std::string time_to_text(const BatteryInfo& i, const format::Template& time_fmt) {
+  const auto t = time_text(i.seconds, time_fmt);
+  if (i.seconds > 0 && i.status == "Discharging") return "Empty in " + t;
+  if (i.seconds > 0 && i.status == "Charging") return "Full in " + t;
+  return i.status;
+}
+
+// Waybar's {eta}: the clock time the battery empties or fills; empty under a minute.
+[[nodiscard]] inline std::string eta_text(std::int64_t seconds, const format::Template& eta_fmt, std::time_t now) {
+  if (seconds < 60) return {};
+  return eta_fmt.render([](std::string_view) { return format::Arg{std::string{}}; },
+                        [&](const std::string& spec) { return strftime_local(spec, now + seconds); });
+}
+
 // The battery's label: the format its status and state select, Waybar's fields. Empty (the
 // module hidden) without a battery, or when the selected format is empty.
 [[nodiscard]] inline std::string battery_text(const Battery& b) {
@@ -436,6 +480,8 @@ inline void update_clock(Clock& c, std::time_t now) {
         if (f == "power") return *json::Number::make(b.info.power_uw, -6);
         if (f == "time") return time_text(b.info.seconds, b.time_fmt);
         if (f == "cycles") return *json::Number::make(b.info.cycles, 0);
+        if (f == "timeTo") return time_to_text(b.info, b.time_fmt);
+        if (f == "eta") return eta_text(b.info.seconds, b.eta_fmt, std::time(nullptr));
         if (f == "health") return b.info.health_tenths ? format::Arg{*json::Number::make(*b.info.health_tenths, -1)} : format::Arg{std::string{}};
         return *json::Number::make(b.info.capacity, 0);  // {} and {capacity}
       },
@@ -576,6 +622,11 @@ struct Response {
             w.text = fit(m.reading ? temperature_text(*m.reading, m.cfg, m.section) : std::string{}, m.cfg);
             if (m.reading)
               if (const auto st = temperature_state(m.reading->c, m.cfg); !st.empty()) w.classes.emplace_back(st);
+          } else if constexpr (std::is_same_v<T, Network>) {
+            w.element = "label";
+            const auto& st = m.live->client.state();
+            w.text = fit(network_text(st, m.live->traffic, m.live->link_speed, m.cfg, m.section), m.cfg);
+            for (auto& cls : network_classes(st, m.cfg)) w.classes.push_back(std::move(cls));
           } else if constexpr (std::is_same_v<T, Backlight>) {
             w.element = "label";
             w.text = fit(backlight_text(m), m.cfg);
