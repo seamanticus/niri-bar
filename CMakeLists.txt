@@ -36,3 +36,12 @@ target_include_directories(pulse_test PRIVATE src tests)
 
 add_executable(niri-bar-pulse tools/pulse_probe.cpp)
 target_include_directories(niri-bar-pulse PRIVATE src)
+
+add_library(wl_test OBJECT tests/wl_test.cpp)
+target_include_directories(wl_test PRIVATE src tests)
+
+add_library(paint_test OBJECT tests/paint_test.cpp)
+target_include_directories(paint_test PRIVATE src tests)
+
+add_executable(niri-bar-wl tools/wl_demo.cpp)
+target_include_directories(niri-bar-wl PRIVATE src)
