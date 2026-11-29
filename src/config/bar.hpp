@@ -48,12 +48,13 @@ struct Config {
   const auto* top = doc->object();
   if (!top) return std::unexpected{Diagnostic{doc->line, doc->column, "expected the bar object"}};
 
-  json::Value settings{json::Value::Object{}, doc->line, doc->column};
+  json::Value::Object bar_members;
   Config c;
   for (const auto& m : *top) {
-    if (has_field<Bar>(m.key)) std::get<json::Value::Object>(settings.v).push_back(m);
+    if (has_field<Bar>(m.key)) bar_members.push_back(m);
     else c.sections.push_back(m);
   }
+  const json::Value settings{std::move(bar_members), doc->line, doc->column};
   auto bar = read<Bar>(settings, "bar", warnings);
   if (!bar) return std::unexpected{bar.error()};
   c.bar = std::move(*bar);

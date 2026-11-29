@@ -19,6 +19,7 @@
 #include "layout.hpp"
 #include "modules/modules.hpp"
 #include "process.hpp"
+#include "wl/client.hpp"
 
 // The modules of one bar: built from the config, updated by the main loop, and turned into
 // the widget tree the style and layout work on.
@@ -199,6 +200,47 @@ inline void update_clock(Clock& c, std::time_t now) {
   return text;
 }
 
+// The command a button or scroll runs on a module's label keys; nullopt when the key is
+// unset or empty (Waybar's "on-click-right": "" disables it).
+[[nodiscard]] constexpr std::optional<std::string> command_for(const LabelKeys& k, wl::Input in) {
+  const std::optional<std::string>* key = nullptr;
+  switch (in) {
+    case wl::Input::left: key = &k.on_click; break;
+    case wl::Input::middle: key = &k.on_click_middle; break;
+    case wl::Input::right: key = &k.on_click_right; break;
+    case wl::Input::back: key = &k.on_click_backward; break;
+    case wl::Input::forward: key = &k.on_click_forward; break;
+    case wl::Input::scroll_up: key = &k.on_scroll_up; break;
+    case wl::Input::scroll_down: key = &k.on_scroll_down; break;
+    case wl::Input::scroll_left: key = &k.on_scroll_left; break;
+    case wl::Input::scroll_right: key = &k.on_scroll_right; break;
+  }
+  if (!key || !*key || (*key)->empty()) return std::nullopt;
+  return **key;
+}
+
+// What the bar does for input on module i: the command to launch, and whether a custom
+// module's exec runs again (Waybar's exec-on-event).
+struct Response {
+  std::optional<std::string> command;
+  bool rerun = false;
+};
+
+[[nodiscard]] inline Response respond(const Bar& bar, std::size_t i, wl::Input in) {
+  return std::visit(
+      [&](const auto& m) -> Response {
+        using T = std::decay_t<decltype(m)>;
+        if constexpr (std::is_same_v<T, Group>) {
+          return {};
+        } else {
+          Response r{command_for(m.cfg, in), false};
+          if constexpr (std::is_same_v<T, Custom>) r.rerun = r.command.has_value() && m.cfg.exec_on_event;
+          return r;
+        }
+      },
+      bar.modules[i]);
+}
+
 // The widget tree: window#niri-bar.<position> > box#modules-{left,center,right} > modules.
 [[nodiscard]] inline layout::Widget tree(const Bar& bar) {
   const auto widget = [&](auto& self, std::size_t i) -> layout::Widget {
@@ -207,6 +249,7 @@ inline void update_clock(Clock& c, std::time_t now) {
           using T = std::decay_t<decltype(m)>;
           layout::Widget w;
           w.id = m.name.id;
+          w.module = i;
           if (!m.name.css_class.empty()) w.classes.push_back(m.name.css_class);
           if constexpr (std::is_same_v<T, Group>) {
             w.element = "box";

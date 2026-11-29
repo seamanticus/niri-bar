@@ -19,15 +19,15 @@
 // The modules this build draws, their config sections, and the pure part of what they do.
 namespace nbar::modules {
 
-// Keys every label module accepts, inherited by each module's config. Click and tooltip keys
-// are read now so that a config using them does not warn; they take effect with pointer input.
+// Keys every label module accepts, inherited by each module's config. Tooltip keys are read
+// now so that a config using them does not warn; they take effect with tooltips.
 struct LabelKeys {
   std::optional<std::string> format;
   json::Value format_icons;
   std::optional<std::int32_t> min_length, max_length;
   json::Value tooltip, tooltip_format;
   std::optional<std::string> on_click, on_click_right, on_click_middle, on_click_forward, on_click_backward,
-      on_scroll_up, on_scroll_down;
+      on_scroll_up, on_scroll_down, on_scroll_left, on_scroll_right;
 };
 
 struct ClockConfig : LabelKeys {
@@ -41,6 +41,7 @@ struct CustomConfig : LabelKeys {
   std::optional<std::int32_t> interval;  // seconds; unset with exec: the command runs continuously
   std::optional<std::int32_t> signal;    // SIGRTMIN + signal runs exec again
   std::optional<ReturnType> return_type;
+  bool exec_on_event = true;  // a click or scroll that ran a command also reruns exec
 };
 
 struct GroupConfig {

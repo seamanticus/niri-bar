@@ -79,9 +79,10 @@ inline void paint_widget(paint::Canvas& c, const layout::Widget& w, std::int32_t
   for (const auto& child : w.children) paint_widget(c, child, height, fonts);
 }
 
-// Draws the tree (already cascaded, in logical pixels) into a cleared canvas.
-inline void frame(paint::Canvas& c, layout::Widget root, std::uint32_t scale120, std::int32_t spacing,
-                  bool fixed_center, text::Library& fonts) {
+// Draws the tree (already cascaded, in logical pixels) into a cleared canvas, and returns it
+// laid out in buffer pixels so clicks can be matched to what was drawn.
+inline layout::Widget frame(paint::Canvas& c, layout::Widget root, std::uint32_t scale120, std::int32_t spacing,
+                            bool fixed_center, text::Library& fonts) {
   c.fill(0, 0, c.width(), c.height(), {0, 0, 0, 0});
   to_buffer(root, scale120);
   measure_text(root, fonts);
@@ -94,6 +95,7 @@ inline void frame(paint::Canvas& c, layout::Widget root, std::uint32_t scale120,
   window.x = 0, window.width = c.width();
   paint_widget(c, window, c.height(), fonts);
   for (const auto& section : root.children) paint_widget(c, section, c.height(), fonts);
+  return root;
 }
 
 // The height a bar needs for its text when the config sets none: the tallest label's line

@@ -135,13 +135,14 @@ class Template {
         out += *s;
         continue;
       }
-      const Field& f = std::get<Field>(p);
-      if (f.time) {
-        out += time(*f.time);
+      const auto* f = std::get_if<Field>(&p);
+      if (!f) continue;  // a piece is text or a field; text was handled above
+      if (f->time) {
+        out += time(*f->time);
         continue;
       }
-      const Arg a = arg(f.name);
-      out += pad(text_of(a, f.spec), f.spec, std::holds_alternative<json::Number>(a));
+      const Arg a = arg(f->name);
+      out += pad(text_of(a, f->spec), f->spec, std::holds_alternative<json::Number>(a));
     }
     return out;
   }
@@ -227,8 +228,9 @@ class Template {
       }
       return out;
     }
-    const auto& n = std::get<json::Number>(a);
-    return spec.precision ? fixed(n, *spec.precision) : plain(n);
+    const auto* n = std::get_if<json::Number>(&a);
+    if (!n) return {};  // an Arg is a string or a number; strings returned above
+    return spec.precision ? fixed(*n, *spec.precision) : plain(*n);
   }
 
   // Strings align left and numbers right by default; zero padding goes after a sign.

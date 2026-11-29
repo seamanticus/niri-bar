@@ -212,6 +212,12 @@ int main(int argc, char** argv) {
 
   std::vector<wl::Pool> pools;
   std::optional<layout::Widget> styled;  // recomputed when a module changes
+  // What each output last showed, in its buffer pixels, so a click finds the module drawn there.
+  struct Shown {
+    std::uint32_t output, scale120;
+    layout::Widget root;
+  };
+  std::vector<Shown> shown;
   std::array<std::uint8_t, 8192> buf{};
   for (;;) {
     if (!styled) {
@@ -232,7 +238,9 @@ int main(int argc, char** argv) {
       const auto frame = pool->map.bytes().subspan(t.offset, t.pool_size / 2);
       std::span<std::uint32_t> px{reinterpret_cast<std::uint32_t*>(frame.data()), frame.size() / 4};
       paint::Canvas canvas{px, t.width, t.height};
-      draw::frame(canvas, *styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
+      auto laid_out = draw::frame(canvas, *styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
+      std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
+      shown.push_back({t.output, t.scale120, std::move(laid_out)});
       wl.present(t, pool->fd.get());
     }
     if (!wl::flush(sock.get(), wl.take())) {
@@ -240,6 +248,7 @@ int main(int argc, char** argv) {
       return 1;
     }
     std::erase_if(pools, [&](const wl::Pool& p) { return !wl.alive(p.output); });
+    std::erase_if(shown, [&](const Shown& s) { return !wl.alive(s.output); });
 
     // One timer for everything: the next clock tick or interval run, whichever is first.
     now = std::time(nullptr);
@@ -273,11 +282,25 @@ int main(int argc, char** argv) {
         std::println(stderr, "{}", wl.error());
         return 1;
       }
+      for (const auto& in : wl.take_input()) {
+        const auto s = std::ranges::find(shown, in.output, &Shown::output);
+        if (s == shown.end()) continue;
+        const auto module = layout::hit(s->root, draw::px(in.x, s->scale120));
+        if (!module) continue;
+        const auto r = modules::respond(*bar, *module, in.input);
+        if (r.command && !launch(*r.command)) std::println(stderr, "cannot run: {}", *r.command);
+        if (r.rerun) {
+          if (auto* c = std::get_if<modules::Custom>(&bar->modules[*module])) {
+            if (c->continuous()) start(*c);
+            else run(*c);
+          }
+        }
+      }
     }
 
     for (std::size_t k = 0; k < owners.size(); ++k)
       if (fds[3 + k].revents & (POLLIN | POLLHUP | POLLERR))
-        if (drain(std::get<modules::Custom>(bar->modules[owners[k]]))) styled.reset();
+        if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) styled.reset();
 
     if (fds[2].revents & POLLIN) {
       std::uint64_t expirations = 0;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,7 @@ struct Widget {
   std::string text;
   std::vector<Widget> children;
   bool hidden = false;  // a label with empty text, a box whose children are all hidden
+  std::optional<std::size_t> module;  // the module this widget draws, for clicks
 
   style::Style style;
   std::int32_t x = 0, width = 0;  // outer box, bar-relative logical pixels
@@ -106,6 +108,17 @@ constexpr void layout(Widget& root, std::int32_t bar_width, std::int32_t spacing
   // Never overlap a neighbour: GTK pushes the centre widget aside when it would.
   cx = std::clamp(cx, gap_start, std::max(gap_start, gap_end - center.width));
   place(center, cx, spacing);
+}
+
+// The innermost visible module under x (margins excluded, as GTK's event box is the border
+// box); nullopt over padding between modules or empty bar.
+[[nodiscard]] constexpr std::optional<std::size_t> hit(const Widget& w, std::int32_t x) {
+  if (w.hidden) return std::nullopt;
+  if (w.element != "window" && (x < w.x + w.style.margin.left || x >= w.x + w.width - w.style.margin.right))
+    return std::nullopt;
+  for (const auto& c : w.children)
+    if (const auto m = hit(c, x)) return m;
+  return w.module;
 }
 
 }  // namespace nbar::layout

@@ -13,6 +13,7 @@
 #include "config/map.hpp"
 #include "format.hpp"
 #include "layout.hpp"
+#include "modules/bar.hpp"
 #include "modules/modules.hpp"
 #include "style/css.hpp"
 
@@ -178,6 +179,42 @@ constexpr bool styled() {
          s.background == style::Rgba{0x36, 0x36, 0x36, 255} && root.children[0].style.color == style::Rgba{0xCC, 0xCC, 0xCC, 255};
 }
 static_assert(styled());
+
+// evidence: witnesses (hit: border box only, the innermost module wins, gaps and hidden labels miss)
+constexpr bool hits() {
+  layout::Widget root;
+  root.element = "window";
+  auto a = label(10, {0, 2, 0, 2}, {});
+  a.module = 0;
+  auto b = label(10, {}, {});
+  b.module = 2;
+  auto gone = label(10, {}, {});
+  gone.text.clear(), gone.module = 3;
+  auto group = section({b, gone});
+  group.module = 1;
+  root.children = {section({a, group}), section({}), section({})};
+  layout::layout(root, 200, 4, false);
+  // a: outer 0..14, border box 2..12; spacing 14..18; group (b) 18..28
+  return layout::hit(root, 1) == std::nullopt && layout::hit(root, 2) == 0 && layout::hit(root, 11) == 0 &&
+         layout::hit(root, 12) == std::nullopt && layout::hit(root, 15) == std::nullopt &&
+         layout::hit(root, 18) == 2 && layout::hit(root, 27) == 2 && layout::hit(root, 28) == std::nullopt &&
+         layout::hit(root, 150) == std::nullopt;
+}
+static_assert(hits());
+
+// proof: exhaustive (every wl::Input enumerator; each reads its own key; empty and unset keys do nothing)
+constexpr bool commands() {
+  modules::LabelKeys k;
+  k.on_click = "1", k.on_click_middle = "2", k.on_click_right = "", k.on_click_backward = "4",
+  k.on_click_forward = "5", k.on_scroll_up = "6", k.on_scroll_down = "7", k.on_scroll_left = "8";
+  using wl::Input;
+  return modules::command_for(k, Input::left) == "1" && modules::command_for(k, Input::middle) == "2" &&
+         !modules::command_for(k, Input::right) && modules::command_for(k, Input::back) == "4" &&
+         modules::command_for(k, Input::forward) == "5" && modules::command_for(k, Input::scroll_up) == "6" &&
+         modules::command_for(k, Input::scroll_down) == "7" && modules::command_for(k, Input::scroll_left) == "8" &&
+         !modules::command_for(k, Input::scroll_right);
+}
+static_assert(commands());
 
 }  // namespace
 
