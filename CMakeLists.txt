@@ -67,10 +67,17 @@ target_include_directories(network_test PRIVATE src tests)
 add_library(calendar_test OBJECT tests/calendar_test.cpp)
 target_include_directories(calendar_test PRIVATE src tests)
 
+add_library(markup_test OBJECT tests/markup_test.cpp)
+target_include_directories(markup_test PRIVATE src tests)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
 
 # The bar itself.
 add_executable(niri-bar src/main.cpp)
 target_include_directories(niri-bar PRIVATE src)
+# Size by default; -DNIRI_BAR_OPT=-O2 to compare runtime cost.
+set(NIRI_BAR_OPT -Os CACHE STRING "Optimisation flag for the niri-bar target")
+target_compile_options(niri-bar PRIVATE ${NIRI_BAR_OPT})
+set_property(TARGET niri-bar PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
 install(TARGETS niri-bar)
