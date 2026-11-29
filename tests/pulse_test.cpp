@@ -187,7 +187,7 @@ constexpr bool devices_read() {
   const auto s = connected();
   const auto& sink = s.client.sink();
   const auto& source = s.client.source();
-  return s.client.phase() == pulse::Phase::ready && sink && source && s.client.revision() == 2 &&
+  return s.client.phase() == pulse::Phase::ready && sink && source && s.client.revision() == 1 &&
          sink->index == 57 && sink->name == speakers.name && sink->description == "Some Device" &&
          sink->volume == std::vector<std::uint32_t>{0x8000, 0x8000} && !sink->muted &&
          sink->monitor == speakers.monitor && sink->port == "analog-output-speaker" && sink->form_factor == "internal" &&
@@ -196,6 +196,19 @@ constexpr bool devices_read() {
          !pulse::is_bluetooth(*sink);
 }
 static_assert(devices_read());
+
+// evidence: witnesses (a sink reply alone is not a revision; the source reply completes it)
+constexpr bool settles_once() {
+  pulse::Client c;
+  (void)c.start(zero_cookie);
+  (void)c.receive(reply(0).u32(pulse::protocol_version).frame());
+  (void)c.receive(reply(1).u32(12).frame());
+  (void)c.receive(device_reply(3, speakers));
+  if (c.revision() != 0 || !c.sink()) return false;
+  (void)c.receive(device_reply(4, mic));
+  return c.revision() == 1 && c.source();
+}
+static_assert(settles_once());
 
 // evidence: witnesses (byte-at-a-time delivery equals one read; audio-channel frames are skipped)
 constexpr bool split_reads() {
@@ -225,7 +238,7 @@ constexpr bool follows_default() {
     return false;
   (void)s.client.receive(device_reply(5, headset));
   (void)s.client.receive(device_reply(6, mic));  // unchanged: no new revision
-  return s.client.sink()->index == 80 && pulse::is_bluetooth(*s.client.sink()) && s.client.revision() == 3;
+  return s.client.sink()->index == 80 && pulse::is_bluetooth(*s.client.sink()) && s.client.revision() == 2;
 }
 static_assert(follows_default());
 

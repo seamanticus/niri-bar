@@ -151,7 +151,8 @@ class Client {
   [[nodiscard]] constexpr std::string_view error() const { return error_; }
   [[nodiscard]] constexpr const std::optional<Device>& sink() const { return sink_; }
   [[nodiscard]] constexpr const std::optional<Device>& source() const { return source_; }
-  // Bumped whenever sink() or source() changes; compare to know when to redraw.
+  // Bumped when sink() or source() changed and no device query is still unanswered, so a
+  // redraw never shows one device updated and the other not yet.
   [[nodiscard]] constexpr std::uint64_t revision() const { return revision_; }
 
   // Empty when there is no default sink yet.
@@ -198,9 +199,17 @@ class Client {
   }
 
   constexpr void set(std::optional<Device>& slot, std::optional<Device> d) {
-    if (slot == d) return;
-    slot = std::move(d);
-    ++revision_;
+    if (slot != d) {
+      slot = std::move(d);
+      changed_ = true;
+    }
+    const bool querying = std::ranges::any_of(pending_, [](const auto& p) {
+      return p.second == Request::sink || p.second == Request::source;
+    });
+    if (changed_ && !querying) {
+      ++revision_;
+      changed_ = false;
+    }
   }
 
   constexpr std::vector<std::uint8_t> packet(Bytes body) {
@@ -271,6 +280,7 @@ class Client {
   std::vector<std::uint8_t> in_;
   std::optional<Device> sink_, source_;
   std::uint64_t revision_ = 0;
+  bool changed_ = false;  // a device changed since the last revision
 };
 
 }  // namespace nbar::pulse
