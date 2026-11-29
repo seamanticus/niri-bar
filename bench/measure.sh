@@ -17,7 +17,8 @@ pid_of() { pgrep -x "$1" | head -n 1; }
 field() { awk -v k="$2:" '$1 == k { print $2 }' "/proc/$1/status"; }
 pss() { awk '$1 == "Pss:" { print $2 }' "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
 cpu() { sed 's/.*) //' "/proc/$1/stat" | awk '{ print $12 + $13 }'; }
-switches() { echo $(( $(field "$1" voluntary_ctxt_switches) + $(field "$1" nonvoluntary_ctxt_switches) )); }
+# Every thread's switches: /proc/PID/status counts only the main thread.
+switches() { cat /proc/"$1"/task/*/status | awk '$1 ~ /ctxt_switches:/ { n += $2 } END { print n }'; }
 mb() { awk -v k="$1" 'BEGIN { printf "%.1f", k / 1024 }'; }
 
 for bar in niri-bar waybar; do
