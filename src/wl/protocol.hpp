@@ -51,6 +51,7 @@ inline constexpr Message buffer_destroy{"wl_buffer", "destroy", request, 0, "", 
 inline constexpr Message buffer_release{"wl_buffer", "release", event, 0, "", 1};
 
 inline constexpr Message output_release{"wl_output", "release", request, 0, "", 3};
+inline constexpr Message output_name{"wl_output", "name", event, 4, "s", 4};
 
 inline constexpr Message layer_shell_get_layer_surface{"zwlr_layer_shell_v1", "get_layer_surface", request, 0,
                                                        "no?ous", 1};

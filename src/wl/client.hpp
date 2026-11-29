@@ -95,6 +95,11 @@ class Client {
   [[nodiscard]] constexpr Phase phase() const { return phase_; }
   [[nodiscard]] constexpr std::string_view error() const { return error_; }
   [[nodiscard]] constexpr bool alive(std::uint32_t output) const { return find_bar(output) != nullptr; }
+  // The output's connector name ("eDP-1"), empty until the compositor has sent it.
+  [[nodiscard]] constexpr std::string_view connector(std::uint32_t output) const {
+    const Bar* b = find_bar(output);
+    return b ? std::string_view{b->connector} : std::string_view{};
+  }
 
   // Redraw every bar, e.g. because what they show changed.
   constexpr void invalidate() {
@@ -170,6 +175,7 @@ class Client {
 
   struct Bar {
     std::uint32_t output_name, output_id, output_version;
+    std::string connector;  // wl_output.name (v4), e.g. "eDP-1": what niri calls the output
     std::uint32_t surface = 0, layer = 0, viewport = 0, fractional = 0;
     std::int32_t width = 0, height = 0;  // logical, from configure
     std::uint32_t scale120 = 120;
@@ -295,8 +301,10 @@ class Client {
       seat_name_ = *name;
       seat_ = bind(*name, i, msg::pointer_frame.since, Kind::seat);
     } else if (i == "wl_output") {
-      const auto v = std::min(*version, msg::output_release.since);
-      bars_.push_back({*name, bind(*name, i, v, Kind::output), v});
+      const auto v = std::min(*version, msg::output_name.since);
+      Bar bar{};
+      bar.output_name = *name, bar.output_id = bind(*name, i, v, Kind::output), bar.output_version = v;
+      bars_.push_back(std::move(bar));
       if (phase_ == Phase::running) create_surface(bars_.back());
     }
   }
@@ -399,9 +407,14 @@ class Client {
         return;
       case Kind::pointer:
         return pointer_event(e);
-      case Kind::global:
       case Kind::output:
-        return;  // wl_shm formats, output geometry and modes: not needed yet
+        if (b && e.opcode == msg::output_name.opcode) {
+          Args a{msg::output_name, e.args};
+          if (auto n = a.string(); n && *n != b->connector) b->connector = std::move(*n), b->dirty = true;
+        }
+        return;  // geometry and modes: not needed
+      case Kind::global:
+        return;  // wl_shm formats
     }
   }
 
