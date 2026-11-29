@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <meta>
 #include <span>
@@ -40,7 +41,7 @@ consteval bool table_matches_xml() {
       ++checked;
     }
   }
-  return checked == 35;  // a new constant must be counted here too
+  return checked == 49;  // a new constant must be counted here too
 }
 #pragma GCC diagnostic pop
 static_assert(table_matches_xml());
@@ -54,6 +55,7 @@ struct Ev {
     for (int s = 0; s < 32; s += 8) args.push_back(static_cast<std::uint8_t>(v >> s));
     return *this;
   }
+  constexpr Ev& i(std::int32_t v) { return u(std::bit_cast<std::uint32_t>(v)); }
   constexpr Ev& s(std::string_view str) {
     u(static_cast<std::uint32_t>(str.size() + 1));
     args.insert(args.end(), str.begin(), str.end());
@@ -254,5 +256,74 @@ constexpr bool split_reads() {
   return a.take().bytes == b.take().bytes && b.phase() == wl::Phase::running;
 }
 static_assert(split_reads());
+
+// A session with a seat and cursor shapes. ids: 2 registry, 3 sync, 4 compositor, 5 shm,
+// 6 layer shell, 7 output, 8 seat, 9 cursor-shape manager; bar 10 surface, 11 layer surface;
+// after capabilities 12 pointer, 13 cursor-shape device.
+constexpr wl::Client with_pointer() {
+  wl::Client c{wl::Options{}};
+  c.start();
+  Bytes g;
+  for (const auto& e : {Ev{}.u(1).s("wl_compositor").u(6).on(2, 0), Ev{}.u(2).s("wl_shm").u(1).on(2, 0),
+                        Ev{}.u(3).s("zwlr_layer_shell_v1").u(1).on(2, 0), Ev{}.u(4).s("wl_output").u(4).on(2, 0),
+                        Ev{}.u(5).s("wl_seat").u(9).on(2, 0), Ev{}.u(6).s("wp_cursor_shape_manager_v1").u(1).on(2, 0),
+                        Ev{}.u(0).on(3, 0), Ev{}.u(1 | 2).on(8, 0)})
+    g.insert(g.end(), e.begin(), e.end());
+  c.receive(g);
+  return c;
+}
+
+constexpr std::uint32_t fx(std::int32_t px) { return static_cast<std::uint32_t>(px * 256); }
+
+// evidence: witnesses (seat bound at v5; pointer and cursor device created; cursor set on enter)
+constexpr bool pointer_setup() {
+  auto c = with_pointer();
+  const auto out = c.take();
+  const auto has = [&](const Bytes& m) { return std::ranges::search(out.bytes, m).begin() != out.bytes.end(); };
+  if (!has(Ev{}.u(5).s("wl_seat").u(5).u(8).on(2, 0)) || !has(Ev{}.u(12).on(8, 0)) || !has(Ev{}.u(13).u(12).on(9, 1)))
+    return false;
+  c.receive(Ev{}.u(40).u(10).u(fx(100)).u(fx(5)).on(12, 0));
+  const auto entered = c.take();
+  return requests(entered) == std::vector<Sent>{{13, 1}} &&
+         std::ranges::equal(entered.bytes, Ev{}.u(40).u(1).on(13, 1)) && c.hover() == wl::Hover{4, 100};
+}
+static_assert(pointer_setup());
+
+constexpr std::vector<wl::PointerEvent> after(std::vector<Bytes> events) {
+  auto c = with_pointer();
+  (void)c.take();
+  c.receive(Ev{}.u(40).u(10).u(fx(100)).u(fx(5)).on(12, 0));
+  for (const auto& e : events) c.receive(e);
+  return c.take_input();
+}
+using wl::Input;
+
+// evidence: witnesses (press reported, release not; unknown buttons ignored; position follows motion)
+static_assert(after({Ev{}.u(1).u(0).u(0x110).u(1).on(12, 3), Ev{}.u(1).u(0).u(0x110).u(0).on(12, 3),
+                     Ev{}.u(0).u(fx(250)).u(fx(3)).on(12, 2), Ev{}.u(2).u(0).u(0x111).u(1).on(12, 3),
+                     Ev{}.u(3).u(0).u(0x115).u(1).on(12, 3)}) ==
+              std::vector<wl::PointerEvent>{{4, 100, Input::left}, {4, 250, Input::right}});
+// evidence: witnesses (Linux button codes: left 0x110, right 0x111, middle 0x112, back 0x113, forward 0x114)
+static_assert(after({Ev{}.u(1).u(0).u(0x112).u(1).on(12, 3), Ev{}.u(1).u(0).u(0x113).u(1).on(12, 3),
+                     Ev{}.u(1).u(0).u(0x114).u(1).on(12, 3)}) ==
+              std::vector<wl::PointerEvent>{{4, 100, Input::middle}, {4, 100, Input::back}, {4, 100, Input::forward}});
+// evidence: witnesses (wheel notches win over the smooth value of their frame; both axes)
+static_assert(after({Ev{}.u(0).u(0).u(fx(15)).on(12, 4), Ev{}.u(0).i(2).on(12, 8), Ev{}.on(12, 5),
+                     Ev{}.u(1).i(-1).on(12, 8), Ev{}.on(12, 5)}) ==
+              std::vector<wl::PointerEvent>{{4, 100, Input::scroll_down}, {4, 100, Input::scroll_down},
+                                            {4, 100, Input::scroll_left}});
+// evidence: witnesses (touchpad: smooth scroll accumulates to one step per 10 units, remainder kept)
+static_assert(after({Ev{}.u(0).u(0).u(fx(-6)).on(12, 4), Ev{}.on(12, 5), Ev{}.u(0).u(0).u(fx(-6)).on(12, 4),
+                     Ev{}.on(12, 5), Ev{}.u(0).u(0).u(fx(-9)).on(12, 4), Ev{}.on(12, 5)}) ==
+              std::vector<wl::PointerEvent>{{4, 100, Input::scroll_up}, {4, 100, Input::scroll_up}});
+// evidence: witnesses (nothing after leave; nothing on another program's surface)
+static_assert(after({Ev{}.u(1).u(10).on(12, 1), Ev{}.u(1).u(0).u(0x110).u(1).on(12, 3)}).empty());
+constexpr bool foreign_surface() {
+  auto c = with_pointer();
+  c.receive(Ev{}.u(40).u(99).u(fx(1)).u(fx(1)).on(12, 0));
+  c.receive(Ev{}.u(1).u(0).u(0x110).u(1).on(12, 3));
+  return c.take_input().empty() && !c.hover();
+}
+static_assert(foreign_surface());
 
 }  // namespace

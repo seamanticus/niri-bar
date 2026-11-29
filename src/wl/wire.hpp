@@ -137,6 +137,10 @@ class Args {
   [[nodiscard]] constexpr std::optional<std::int32_t> i32() {
     return word('i').transform([](std::uint32_t v) { return std::bit_cast<std::int32_t>(v); });
   }
+  // wl_fixed: signed 24.8 fixed point, returned raw (value * 256).
+  [[nodiscard]] constexpr std::optional<std::int32_t> fixed() {
+    return word('f').transform([](std::uint32_t v) { return std::bit_cast<std::int32_t>(v); });
+  }
   [[nodiscard]] constexpr std::optional<std::string> string() {
     take('s');
     const auto length = le32(b_, at_);

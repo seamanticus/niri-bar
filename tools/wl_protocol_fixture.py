@@ -14,7 +14,8 @@ ROOT = pathlib.Path(__file__).parent.parent
 INTERFACES = {
     "wl_display", "wl_registry", "wl_callback", "wl_compositor", "wl_surface", "wl_shm", "wl_shm_pool",
     "wl_buffer", "wl_output", "zwlr_layer_shell_v1", "zwlr_layer_surface_v1", "wp_viewporter", "wp_viewport",
-    "wp_fractional_scale_manager_v1", "wp_fractional_scale_v1",
+    "wp_fractional_scale_manager_v1", "wp_fractional_scale_v1", "wl_seat", "wl_pointer",
+    "wp_cursor_shape_manager_v1", "wp_cursor_shape_device_v1",
 }
 LETTER = {"int": "i", "uint": "u", "fixed": "f", "string": "s", "object": "o", "new_id": "n", "array": "a", "fd": "h"}
 

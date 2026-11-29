@@ -72,6 +72,23 @@ inline constexpr Message fractional_get_fractional_scale{"wp_fractional_scale_ma
 inline constexpr Message fractional_scale_destroy{"wp_fractional_scale_v1", "destroy", request, 0, "", 1};
 inline constexpr Message fractional_scale_preferred_scale{"wp_fractional_scale_v1", "preferred_scale", event, 0, "u",
                                                           1};
+
+inline constexpr Message seat_get_pointer{"wl_seat", "get_pointer", request, 0, "n", 1};
+inline constexpr Message seat_release{"wl_seat", "release", request, 3, "", 5};
+inline constexpr Message seat_capabilities{"wl_seat", "capabilities", event, 0, "u", 1};
+
+inline constexpr Message pointer_release{"wl_pointer", "release", request, 1, "", 3};
+inline constexpr Message pointer_enter{"wl_pointer", "enter", event, 0, "uoff", 1};
+inline constexpr Message pointer_leave{"wl_pointer", "leave", event, 1, "uo", 1};
+inline constexpr Message pointer_motion{"wl_pointer", "motion", event, 2, "uff", 1};
+inline constexpr Message pointer_button{"wl_pointer", "button", event, 3, "uuuu", 1};
+inline constexpr Message pointer_axis{"wl_pointer", "axis", event, 4, "uuf", 1};
+inline constexpr Message pointer_frame{"wl_pointer", "frame", event, 5, "", 5};
+inline constexpr Message pointer_axis_discrete{"wl_pointer", "axis_discrete", event, 8, "ui", 5};
+
+inline constexpr Message cursor_shape_get_pointer{"wp_cursor_shape_manager_v1", "get_pointer", request, 1, "no", 1};
+inline constexpr Message cursor_shape_set_shape{"wp_cursor_shape_device_v1", "set_shape", request, 1, "uu", 1};
+inline constexpr Message cursor_shape_device_destroy{"wp_cursor_shape_device_v1", "destroy", request, 0, "", 1};
 }  // namespace msg
 
 }  // namespace nbar::wl
