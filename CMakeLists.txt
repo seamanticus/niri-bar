@@ -23,3 +23,10 @@ add_compile_options(
   -ffunction-sections -fdata-sections
 )
 add_link_options(-Wl,--gc-sections -Wl,--as-needed)
+
+# Compiling this object is the test: every check is a static_assert.
+add_library(text_test OBJECT tests/text_test.cpp)
+target_include_directories(text_test PRIVATE src tests)
+
+add_executable(niri-bar-render tools/render.cpp)
+target_include_directories(niri-bar-render PRIVATE src)

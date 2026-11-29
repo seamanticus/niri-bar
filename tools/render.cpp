@@ -78,7 +78,9 @@ int main(int argc, char** argv) {
     pen += font->advance(g);
   }
 
-  const std::int32_t width = std::max(1, scaled(pen));
+  // A glyph's ink can overhang its advance; the last one would be clipped otherwise.
+  std::int32_t width = std::max(1, scaled(pen));
+  for (const auto& [b, x0] : placed) width = std::max(width, x0 + b.left + b.width);
   std::vector<std::uint8_t> image(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0);
   for (const auto& [b, x0] : placed) {
     for (std::int32_t row = 0; row < b.height; ++row) {
