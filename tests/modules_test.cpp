@@ -218,7 +218,7 @@ constexpr bool real_sections() {
     }
     if (fmt && !format::Template::parse(*fmt)) return false;
   }
-  return customs == 3 && w.empty();
+  return customs == 1 && w.empty();
 }
 static_assert(real_sections());
 

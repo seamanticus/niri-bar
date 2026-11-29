@@ -43,5 +43,19 @@ target_include_directories(wl_test PRIVATE src tests)
 add_library(paint_test OBJECT tests/paint_test.cpp)
 target_include_directories(paint_test PRIVATE src tests)
 
+add_library(config_test OBJECT tests/config_test.cpp)
+target_include_directories(config_test PRIVATE src tests)
+
+add_library(style_test OBJECT tests/style_test.cpp)
+target_include_directories(style_test PRIVATE src tests)
+
+add_library(modules_test OBJECT tests/modules_test.cpp)
+target_include_directories(modules_test PRIVATE src tests)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
+
+# The bar itself.
+add_executable(niri-bar src/main.cpp)
+target_include_directories(niri-bar PRIVATE src)
+install(TARGETS niri-bar)

@@ -11,7 +11,7 @@
  
     "niri/workspaces": {
         "format-icons" : false,
-        "on-click": "activate",
+        "on-click": "activate"
     },
 
     "niri/window": {
@@ -19,7 +19,7 @@
         "icon" 			: false,
 	"icon-size"		: 20,
         "max-length"		: 250,
-        "separate-outputs"	: true,
+        "separate-outputs"	: true
     },
 
     "network": {
@@ -35,7 +35,7 @@
         "min-length"                    : 16,
         "on-click"                      : "iwd_menu",
         "on-click-right"                : "",
-        "on-click-middle"               : "systemctl restart systemd-networkd systemd-resolved",
+        "on-click-middle"               : "systemctl restart systemd-networkd systemd-resolved"
 
     },
 
@@ -68,21 +68,21 @@
 
     "group/hardware": {
         "orientation": "inherit",
-        "modules": [ "cpu","memory","temperature" ],
-    },    
+        "modules": [ "cpu","memory","temperature" ]
+    },
 
     "cpu": {
         "interval"      : 5,
         "format"        : "{usage:>2}",
         "tooltip"       : true,
-        "format-icons"  : false,
+        "format-icons"  : false
     },
 
     "memory": {
         "format"        : "{used:0.1f}",
         "interval"      : 5,
         "format-icons"  : false,
-        "min-length"    : 5,
+        "min-length"    : 5
     },
 
     "temperature": {
@@ -92,14 +92,14 @@
         "input-filename"        : "temp1_input",
         "critical-threshold"    : 90,  // Strix Halo throttles at ~100C; 80 is normal under load
         "format"                : "{temperatureC}°C",
-        "format-icons"          : false,
+        "format-icons"          : false
     },
 
     "backlight": {
         "format-icons"      : false,
         "format"            : "{percent}",
         "on-scroll-up"      : "test $((  $(brightnessctl g) * 100 / $(brightnessctl m) )) -le 9    && brightnessctl s 1%+    || brightnessctl s 5%+",
-        "on-scroll-down"    : "test $((  $(brightnessctl g) * 100 / $(brightnessctl m) )) -le 11   && brightnessctl s 1%-    || brightnessctl s 5%-",
+        "on-scroll-down"    : "test $((  $(brightnessctl g) * 100 / $(brightnessctl m) )) -le 11   && brightnessctl s 1%-    || brightnessctl s 5%-"
     },
 
     "battery": {
@@ -111,27 +111,14 @@
         "format-icons" : ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
         "states": {
                 "warning"   : 35,
-                "critical"  : 15,
+                "critical"  : 15
         },
         "events": {
             "on-discharging-warning" : "dunstify -u normal 'Low Battery'",
-            "on-discharging-critical" : "dunstify -u critical 'Very Low Battery'",
+            "on-discharging-critical" : "dunstify -u critical 'Very Low Battery'"
         },
         "tooltip": true,
         "tooltip-format": "{timeTo}\nPower: {power}W\nHealth: {health}%\nCycles: {cycles}"
-    },
-
-    // Left-click cycles power-saver -> balanced -> performance.
-    "power-profiles-daemon": {
-        "format"            : "{icon}",
-        "tooltip-format"    : "Power profile: {profile}\nDriver: {driver}",
-        "tooltip"           : true,
-        "format-icons"      : {
-            "default"       : "",
-            "performance"   : "",
-            "balanced"      : "",
-            "power-saver"   : "",
-        },
     },
 
     "pulseaudio": {
@@ -151,12 +138,12 @@
             "portable"       : "portable",
             "car"            : "",
             "hifi"           : "hifi",
-            "phone"          : "",
+            "phone"          : ""
         },
         "on-click"           :"pavucontrol",
         "on-click-right"     :"blueman-manager",
         "scroll-step"        : 5,
-        "max-volume"         : 200,
+        "max-volume"         : 200
     },
 
     "custom/pacman": {
@@ -167,33 +154,13 @@
         "on-click"          : "pkill -SIGRTMIN+1 niri-bar",
         "on-click-middle"   : "foot -e $HOME/.config/niri-bar/scripts/pac-update; pkill -SIGRTMIN+1 niri-bar",
         "on-click-right"    : "sh -c $HOME/.config/niri-bar/scripts/pac-upgradable",
-        "signal"            : 1,
+        "signal"            : 1
     },
 
     "niri/language": {
         "format"            : "<span text_transform='uppercase'>{shortDescription}</span>",
         "on-scroll-up"      : "niri msg action switch-layout prev",
-        "on-scroll-down"    : "niri msg action switch-layout next",
-    },
+        "on-scroll-down"    : "niri msg action switch-layout next"
+    }
 
-    "custom/crypto": {
-        "format-icons"      : false,
-        "format"            : "{}",
-        "interval"          : 300,
-        "exec"              : "$HOME/.config/niri-bar/scripts/crypto",
-        "return-type"       : "json",
-        "on-click"          : "pkill -SIGRTMIN+2 niri-bar",
-        "on-click-right"    : "$HOME/.config/niri-bar/scripts/crypto --tooltip",
-        "signal"            : 2,
-    },
-
-    // No interval/signal: the script runs continuously and prints a new
-    // line when the tide turns or the day changes.
-    "custom/moonphase": {
-        "format-icons"      : false,
-        "format"            : "{}",
-        "return-type"       : "json",
-        "exec"              : "$HOME/.config/niri-bar/scripts/moonphase",
-        "on-click"          : "$HOME/.config/niri-bar/scripts/moonphase --panel",
-    },
 }

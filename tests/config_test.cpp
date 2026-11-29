@@ -175,8 +175,8 @@ constexpr bool real_config() {
                                        "power-profiles-daemon", "battery", "clock"};
   return b.layer == wl::Layer::top && b.position == config::Position::top && b.height == 24 && b.spacing == 0 &&
          !b.fixed_center && b.exclusive && b.modules_left == std::vector<std::string>{"niri/workspaces", "niri/window"} &&
-         b.modules_center.empty() && b.modules_right == right && c->sections.size() == 16 &&
-         c->section("custom/moonphase") && c->section("cpu") && !c->section("height");
+         b.modules_center.empty() && b.modules_right == right && c->sections.size() == 13 &&
+         c->section("custom/pacman") && !c->section("custom/moonphase") && c->section("cpu") && !c->section("height");
 }
 static_assert(real_config());
 
