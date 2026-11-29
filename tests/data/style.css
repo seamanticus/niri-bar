@@ -1,0 +1,168 @@
+@define-color bgModules #363636;
+@define-color txtColor #cccccc;
+@define-color borderColor #666666;
+
+* {
+	transition: none;
+	box-shadow: none;
+	font-family: 'JetBrainsMono Nerd Font Propo';
+	font-size: 16px;
+	animation-duration: 266ms;
+	animation-timing-function: linear;
+	animation-direction: alternate;
+}
+
+tooltip {
+	font-weight: 300;
+	background-image: linear-gradient(rgba(20, 20, 20, 1), rgba(50, 50, 50, 1));
+	border-radius: 8px;
+	border: 2px solid @borderColor;
+}
+
+/*** urgent animation ***/
+@keyframes blink {
+	to {
+		background-color: #cccccc;
+		color: #222222;
+	}
+}
+
+/*** Focused Window Bar title ***/
+#window {
+	font-weight: 300;
+}
+
+#waybar {
+	font-weight: 300;
+	color: @txtColor;
+	background-image: linear-gradient(rgba(80, 80, 80, 0.5), rgba(0, 0, 0, 0.02));
+	border: 1px solid @borderColor;
+}
+
+
+/*******************************
+       Workspaces ~ Tags
+*******************************/
+
+#workspaces {
+	margin: 1px 1px;
+}
+
+#workspaces button {
+	font-weight: 200;
+	border-right: 1px solid @borderColor;
+	padding: 0px 4px;
+	color: @txtColor;
+	background-color: @bgModules;
+	border-radius: 0px;
+}
+
+#workspaces button.visible {
+	color: #111111;
+	background-color: rgba(120, 120, 120, 1);
+}
+
+#workspaces button.active {
+	border-radius: 0px;
+	color: #222222;
+	font-weight: 900;
+	background-color: rgba(200, 200, 200, 1);
+}
+
+#workspaces button.urgent {
+	color: rgba(255, 255, 255, 1);
+	background-color: rgba(255, 0, 0, 1);
+	animation-name: blink;
+	animation-iteration-count: 6;
+}
+
+/*******************************
+            Modules
+*******************************/
+
+#mode,
+#bluetooth,
+#battery,
+#cpu,
+#memory,
+#network,
+#pulseaudio,
+#idle_inhibitor,
+#backlight,
+#clock,
+#temperature,
+#custom-pacman,
+#language,
+#custom-crypto,
+#custom-moonphase,
+#power-profiles-daemon {
+	font-weight: 200;
+	margin: 1px 0px;
+	border-left: 1px solid @borderColor;
+	padding: 0px 10px;
+	background-color: @bgModules ;
+	border-radius: 0px;
+	min-width: 20px;
+}
+
+#custom-crypto {
+	color: rgba(200, 130, 0, 1);
+}
+
+/* last quote could not be refreshed */
+#custom-crypto.stale {
+	color: #777777;
+}
+
+#memory,
+#temperature {
+	border-left: 0px;
+}
+
+#pulseaudio.muted {
+	color: rgba(200, 130, 0, 1);
+}
+
+#pulseaudio.bluetooth {
+	color: #86c1b9;
+}
+
+#clock {
+	margin-right: 1px;
+}
+
+#power-profiles-daemon.performance {
+	color: #f7768e;
+}
+
+#power-profiles-daemon.power-saver {
+	color: #9ece6a;
+}
+
+#temperature.critical {
+	font-weight: 900;
+	color: #aaaaaa;
+	background-color: #aa0000;
+}
+
+/*******************************
+            Battery
+*******************************/
+#battery.plugged,
+#battery.charging {
+	/*color: #00aaaa;*/
+	animation-name: blink;
+	animation-iteration-count: 6;
+}
+
+#battery.discharging {
+	animation-name: blink;
+	animation-iteration-count: 6;
+}
+
+#battery.critical:not(.charging) {
+	background-color: #f7768e;
+	color: #ffffff;
+	animation-name: blink;
+	animation-iteration-count: infinite;
+}

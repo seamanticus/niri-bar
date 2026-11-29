@@ -29,8 +29,8 @@ carries over, and it links nothing but libc and libstdc++.
 | Area | Decision |
 | --- | --- |
 | Language | C++26, GCC 16, `-freflection -fcontracts`, no exceptions |
-| Config | Waybar JSONC, the same file Waybar reads |
-| Style | `style.css`, a parsed subset: `@define-color`, `#id`, `.class`, element, `:not()`, colours, `linear-gradient`, border, `border-radius`, margin, padding, font family/size/weight |
+| Config | Waybar JSONC, the same file Waybar reads; one bar object (no list of bars, no `include`). Errors print `line:column` and stop the bar at startup; unknown keys and sections no modules list names are warnings |
+| Style | `style.css`, a parsed subset: `@define-color`, `*`, element, `#id`, `.class`, `:hover`, `:not()`, descendant and child combinators; colours (hex, `rgb()`, `rgba()`), two-stop `linear-gradient`, border, `border-radius`, margin, padding, `min-width`, font family/size/weight. Animations and transitions are skipped; other unsupported properties warn |
 | Scripts | `custom/*` modules run a command and read its output, plain or `return-type: json`, as Waybar does |
 | Text | own TrueType reader and anti-aliased rasteriser, glyph cache |
 | Fonts | `$XDG_DATA_HOME/fonts` (default `~/.local/share/fonts`), then each `$XDG_DATA_DIRS/fonts` (default `/usr/local/share`, `/usr/share`); matched on the `name` and `OS/2` tables |
