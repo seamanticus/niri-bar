@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <vector>
 
 #include "text/raster.hpp"
 
@@ -25,6 +26,9 @@ struct Rgba {
 
 // Porter-Duff "over" with src already premultiplied and scaled by coverage.
 [[nodiscard]] constexpr std::uint32_t over(std::uint32_t src, std::uint32_t dst) {
+  // Same result as the blend below, which most pixels of a frame (opaque or empty) need not pay for.
+  if (src >> 24 == 255) return src;
+  if (src == 0) return dst;
   const std::uint32_t inv = 255 - (src >> 24);
   std::uint32_t out = 0;
   for (int s = 0; s < 32; s += 8) out |= std::min<std::uint32_t>(255, (src >> s & 0xFF) + mul255(dst >> s & 0xFF, inv)) << s;
@@ -96,24 +100,28 @@ class Canvas {
     const auto lerp = [&](std::uint8_t a, std::uint8_t b, std::int32_t at) {
       return static_cast<std::uint8_t>((a * (span - at) + b * at + span / 2) / span);
     };
+    std::vector<std::uint32_t> ramp;  // premultiplied colour at each step along the gradient
+    for (std::int32_t at = 0; at <= span; ++at)
+      ramp.push_back(premultiply({lerp(from.r, to.r, at), lerp(from.g, to.g, at), lerp(from.b, to.b, at), lerp(from.a, to.a, at)}));
     for (std::int32_t row = std::max(0, -y); row < h && y + row < h_; ++row)
       for (std::int32_t col = std::max(0, -x); col < w && x + col < w_; ++col) {
-        const std::int32_t at = std::min(vertical ? row : col, span);
-        const Rgba c{lerp(from.r, to.r, at), lerp(from.g, to.g, at), lerp(from.b, to.b, at), lerp(from.a, to.a, at)};
         auto& d = px_[index(x + col, y + row)];
-        d = over(premultiply(c), d);
+        d = over(ramp[static_cast<std::size_t>(std::min(vertical ? row : col, span))], d);
       }
   }
 
   // Blends colour(row, col) over the rectangle, scaled by coverage(px, py) in 0..255 at each pixel.
   constexpr void blend_masked(std::int32_t x, std::int32_t y, std::int32_t w, std::int32_t h, auto&& colour,
                               auto&& coverage) {
+    Rgba last{0, 0, 0, 0};
+    std::uint32_t p = 0;  // premultiply(last), redone only when the colour changes
     for (std::int32_t row = std::max(0, -y); row < h && y + row < h_; ++row)
       for (std::int32_t col = std::max(0, -x); col < w && x + col < w_; ++col) {
         const std::uint32_t a = coverage(x + col, y + row);
         if (a == 0) continue;
+        if (const Rgba c = colour(row, col); c != last) last = c, p = premultiply(c);
         auto& d = px_[index(x + col, y + row)];
-        d = over(scaled(premultiply(colour(row, col)), a), d);
+        d = over(a == 255 ? p : scaled(p, a), d);
       }
   }
 

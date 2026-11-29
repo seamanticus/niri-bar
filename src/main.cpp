@@ -293,7 +293,8 @@ int main(int argc, char** argv) {
   // What each output last showed, in its buffer pixels, so a click finds the module drawn there.
   struct Shown {
     std::uint32_t output, scale120;
-    layout::Widget root;
+    layout::Widget root;    // laid out, in buffer pixels
+    layout::Widget styled;  // the cascaded tree it was drawn from, to tell whether a redraw changes anything
   };
   std::vector<Shown> shown;
   // The module under the pointer and its tooltip; open once the delay has passed.
@@ -314,7 +315,9 @@ int main(int argc, char** argv) {
   // Opens, resizes or closes the tooltip for its current text.
   const auto show_tip = [&] {
     if (!tip || !tip->open) return;
-    tip->text = modules::tooltip_text(*bar, tip->module, wl.connector(tip->output), wall_seconds());
+    auto text = modules::tooltip_text(*bar, tip->module, wl.connector(tip->output), wall_seconds());
+    if (text == tip->text && wl.tooltip_shown(tip->output)) return;
+    tip->text = std::move(text);
     if (tip->text.empty()) {
       wl.hide_tooltip(tip->output);
       return;
@@ -341,7 +344,9 @@ int main(int argc, char** argv) {
   for (;;) {
     if (stale) {
       stale = false;
-      wl.invalidate();
+      // Only bars whose content differs from what they show; a configure or new output marks its own.
+      for (const auto& s : shown)
+        if (styled_tree(wl.connector(s.output)) != s.styled) wl.invalidate(s.output);
       show_tip();  // a changed module changes its tooltip too
     }
     for (const auto& t : wl.targets()) {
@@ -364,10 +369,10 @@ int main(int argc, char** argv) {
         draw::draw_tooltip(canvas, tip && tip->output == t.output ? std::string_view{tip->text} : std::string_view{}, tip_style,
                            t.scale120, fonts);
       } else {
-        auto laid_out = draw::frame(canvas, styled_tree(wl.connector(t.output)), t.scale120, bar->settings.spacing,
-                                    bar->settings.fixed_center, fonts);
+        auto styled = styled_tree(wl.connector(t.output));
+        auto laid_out = draw::frame(canvas, styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
         std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
-        shown.push_back({t.output, t.scale120, std::move(laid_out)});
+        shown.push_back({t.output, t.scale120, std::move(laid_out), std::move(styled)});
       }
       wl.present(t, pool->fd.get());
     }

@@ -134,6 +134,7 @@ struct Cpu {
   json::Value section;
   std::vector<sys::CpuTimes> last;  // the previous /proc/stat reading
   CpuReading reading;
+  CpuSources sources;
   std::time_t next_read = 0;
 };
 
@@ -349,7 +350,7 @@ template <class T>
         if (auto e = interval_ok(cfg->interval)) return std::unexpected{*e};
         Cpu m;
         m.name = name, m.cfg = std::move(*cfg);
-        if (raw) m.section = *raw;
+        if (raw) m.section = *raw, m.sources = cpu_sources(*raw);
         bar.modules.push_back(std::move(m));
       } else if (name.kind == "memory") {
         auto cfg = detail::section_with_state_formats<MemoryConfig>(c, key, warnings);

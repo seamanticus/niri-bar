@@ -106,6 +106,10 @@ class Client {
   constexpr void invalidate() {
     for (auto& b : bars_) b.main.dirty = b.tip.dirty = true;
   }
+  // Redraw one output's bar, not its tooltip.
+  constexpr void invalidate(std::uint32_t output) {
+    if (Bar* b = find_bar(output)) b->main.dirty = true;
+  }
 
   // Surfaces that are configured, need a frame and have a buffer the compositor is not reading.
   [[nodiscard]] constexpr std::vector<Target> targets() const {

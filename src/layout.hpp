@@ -32,6 +32,7 @@ struct Widget {
   style::Style style;
   std::int32_t x = 0, width = 0;  // outer box, bar-relative logical pixels
   std::int32_t text_width = 0;    // measured by the caller before layout()
+  friend constexpr bool operator==(const Widget&, const Widget&) = default;
 };
 
 [[nodiscard]] constexpr style::Node node_of(const Widget& w) {

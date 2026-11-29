@@ -57,6 +57,32 @@ struct CpuReading {
   sys::Frequencies freq;
 };
 
+// The files beyond /proc/stat that the section's formats need. /proc/cpuinfo is costly: the
+// kernel prints every core's details on each read.
+struct CpuSources {
+  bool load = false, freq = false;
+  friend constexpr bool operator==(CpuSources, CpuSources) = default;
+};
+
+[[nodiscard]] constexpr CpuSources cpu_sources(const json::Value& section) {
+  CpuSources s;
+  const auto* members = section.object();
+  if (!members) return s;
+  for (const auto& m : *members) {
+    const bool is_format = m.key == "format" || m.key == "tooltip-format" ||
+                           (m.key.starts_with("format-") && m.key != "format-icons") || m.key.starts_with("tooltip-format-");
+    if (!is_format || !m.value.string()) continue;
+    const auto t = format::Template::parse(*m.value.string());
+    if (!t) return {true, true};  // build() rejects it; reading everything is the safe answer
+    for (const auto& p : t->pieces())
+      if (const auto* f = std::get_if<format::Field>(&p)) {
+        s.load = s.load || f->name.starts_with("load");
+        s.freq = s.freq || f->name.ends_with("_frequency");
+      }
+  }
+  return s;
+}
+
 // Waybar's default cpu tooltip: the total, then each core.
 [[nodiscard]] constexpr std::string cpu_cores_text(const std::vector<std::int32_t>& usage) {
   const auto n = [](std::int64_t v) { return format::plain(*json::Number::make(v, 0)); };

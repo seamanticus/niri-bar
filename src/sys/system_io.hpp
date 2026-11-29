@@ -29,8 +29,9 @@ inline bool refresh(modules::Cpu& m, std::time_t now) {
   // The first reading has nothing to compare with; it shows once the second arrives.
   if (!m.last.empty()) r.usage = cpu_usage(m.last, times);
   m.last = std::move(times);
-  if (const auto load = read_text("/proc/loadavg").and_then([](const std::string& s) { return parse_loadavg(s); })) r.load = *load;
-  r.freq = frequencies(parse_mhz(read_text("/proc/cpuinfo").value_or("")));
+  if (m.sources.load)
+    if (const auto load = read_text("/proc/loadavg").and_then([](const std::string& s) { return parse_loadavg(s); })) r.load = *load;
+  if (m.sources.freq) r.freq = frequencies(parse_mhz(read_text("/proc/cpuinfo").value_or("")));
   const bool changed = r.usage != m.reading.usage || r.load != m.reading.load || r.freq.avg != m.reading.freq.avg ||
                        r.freq.min != m.reading.freq.min || r.freq.max != m.reading.freq.max;
   m.reading = std::move(r);

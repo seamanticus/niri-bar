@@ -97,6 +97,20 @@ static_assert(cpu("{usage:>2}", {7, 3, 11}) == " 7" && cpu("{usage:>2}", {42}) =
 static_assert(cpu("{usage0}/{usage1}/{usage9} {load}", {7, 3, 11}) == "3/11/0 0.5");
 static_assert(cpu("{icons}", {50, 10, 90}, R"("format-icons": ["a", "b"])") == "ab");
 static_assert(cpu("{}", {95}, R"("states": {"critical": 90}, "format-critical": "HOT {usage}")") == "HOT 95");
+
+// evidence: witnesses (no formats; usage only; load and frequency in format, tooltip and state formats;
+// format-icons ignored; an unparsable format reads everything)
+constexpr modules::CpuSources sources(std::string_view members) {
+  return modules::cpu_sources(*json::parse("{" + std::string{members} + "}"));
+}
+static_assert(sources("") == modules::CpuSources{false, false});
+static_assert(sources(R"("format": "{usage:>2}", "interval": 1)") == modules::CpuSources{false, false});
+static_assert(sources(R"("format": "{load5}")") == modules::CpuSources{true, false});
+static_assert(sources(R"("tooltip-format": "{max_frequency}")") == modules::CpuSources{false, true});
+static_assert(sources(R"("format-critical": "{load}", "tooltip-format-warning": "{avg_frequency}")") ==
+              modules::CpuSources{true, true});
+static_assert(sources(R"("format-icons": "{load}")") == modules::CpuSources{false, false});
+static_assert(sources(R"("format": "{usage")") == modules::CpuSources{true, true});
 static_assert(modules::is_core_field("usage12") && modules::is_core_field("icon0") && !modules::is_core_field("usage") &&
               !modules::is_core_field("usagex") && !modules::is_core_field("icons"));
 
