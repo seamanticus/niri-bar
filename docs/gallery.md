@@ -6,7 +6,7 @@ nav_order: 12
 # Gallery
 
 Six complete bars live in [`examples/`](https://github.com/seamanticus/niri-bar/tree/master/examples).
-Each uses every standard module, and each is checked at build time to load without
+Each is built from the standard modules, and each is checked at build time to load without
 an error or a warning.
 
 ```sh
@@ -45,6 +45,6 @@ Floating frosted islands over a transparent bar, in polar greens.
 
 ## Tide
 
-The sea at night, built around a moon-and-tide script at the centre.
+The sea at night: a deep-water gradient, modules as buoys, a moonlit clock at the centre.
 
 ![Tide](assets/gallery/tide.png)

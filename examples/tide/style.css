@@ -1,4 +1,4 @@
-/* TIDE - deep water fading to the shallows, moonlight on the centre buoy. */
+/* TIDE - deep water fading to the shallows, a moonlit clock at the centre. */
 
 @define-color abyss   #0a1628;
 @define-color deep    #13294b;
@@ -29,23 +29,24 @@ window#niri-bar {
 
 #window { padding: 0px 10px; color: #9ecbff; }
 
-#custom-moon {
+#clock {
 	margin: 3px 0px;
 	padding: 0px 18px;
 	border-radius: 14px;
 	color: @moon;
+	font-weight: 700;
 	background-image: linear-gradient(rgba(232, 212, 139, 0.18), rgba(232, 212, 139, 0.04));
 	border: 1px solid rgba(232, 212, 139, 0.45);
 }
 
-#network, #pulseaudio, #backlight, #hardware, #battery, #clock {
+#network, #pulseaudio, #backlight, #hardware, #battery {
 	margin: 4px 0px;
 	padding: 0px 10px;
 	border-radius: 10px;
 	background-color: rgba(61, 90, 128, 0.35);
 }
 #cpu, #memory, #temperature { padding: 0px 5px; }
-#clock { margin-right: 6px; color: @moon; font-weight: 700; }
+#battery { margin-right: 6px; }
 
 #network.disconnected, #temperature.critical, #battery.critical:not(.charging) { color: @coral; }
 #battery.charging { color: @moon; }

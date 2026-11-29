@@ -70,6 +70,14 @@ target_include_directories(calendar_test PRIVATE src tests)
 add_library(markup_test OBJECT tests/markup_test.cpp)
 target_include_directories(markup_test PRIVATE src tests)
 
+# Every config and stylesheet in examples/ loads without errors or warnings.
+add_library(examples_test OBJECT tests/examples_test.cpp)
+target_include_directories(examples_test PRIVATE src tests)
+
+# niri-bar-check CONFIG STYLE: reports what niri-bar would, without starting a bar.
+add_executable(niri-bar-check tools/check.cpp)
+target_include_directories(niri-bar-check PRIVATE src)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
 

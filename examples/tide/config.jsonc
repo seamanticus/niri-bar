@@ -1,9 +1,5 @@
-// TIDE - the sea at night. Built around a moon-and-tide script: the bar is the shoreline,
-// modules are buoys, and the moon sits at the centre where the clock would be.
-//
-// custom/moon expects a script that prints one JSON line per change, e.g.
-//   {"text": "\ud83c\udf14 \u25b2 14:32", "tooltip": "Waxing gibbous\nNext tide: High 14:32 (1.9 m)"}
-// such as configs/scripts/moonphase in the niri-bar author's setup. Point "exec" at yours.
+// TIDE - the sea at night. The bar is the shoreline, modules are buoys, and the clock
+// hangs in the centre like the moon over the water.
 {
     "layer"          : "top",
     "position"       : "top",
@@ -11,8 +7,8 @@
     "spacing"        : 4,
 
     "modules-left"   : ["niri/workspaces", "niri/window"],
-    "modules-center" : ["custom/moon"],
-    "modules-right"  : ["network", "pulseaudio", "backlight", "group/hardware", "battery", "clock"],
+    "modules-center" : ["clock"],
+    "modules-right"  : ["network", "pulseaudio", "backlight", "group/hardware", "battery"],
 
     "niri/workspaces": {
         "format"       : "{icon}",
@@ -20,13 +16,6 @@
     },
 
     "niri/window": { "format": "{title}", "max-length": 56 },
-
-    "custom/moon": {
-        "exec"        : "$HOME/.config/niri-bar/scripts/moonphase",
-        "return-type" : "json",
-        "format"      : "{}",
-        "on-click"    : "$HOME/.config/niri-bar/scripts/moonphase --panel"
-    },
 
     "network": {
         "interval"            : 5,

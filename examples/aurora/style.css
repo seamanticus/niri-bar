@@ -1,59 +1,113 @@
 /* AURORA - nothing behind the bar but the wallpaper; frosted islands catch the light. */
 
-@define-color glass  rgba(11, 29, 38, 0.55);
-@define-color edge   rgba(163, 247, 191, 0.35);
-@define-color green  #a3f7bf;
-@define-color teal   #7fdbda;
-@define-color frost  #e0f2f1;
-@define-color rose   #ff8fa3;
+@define-color glass rgba(11, 29, 38, 0.55);
+@define-color edge rgba(163, 247, 191, 0.35);
+@define-color green #a3f7bf;
+@define-color teal #7fdbda;
+@define-color frost #e0f2f1;
+@define-color rose #ff8fa3;
 
 * {
-	/* Icons need the Nerd Font: the first installed family draws every glyph. */
-	font-family: 'JetBrainsMono Nerd Font Propo';
-	font-size: 14px;
-	font-weight: 500;
+    /* Icons need the Nerd Font: the first installed family draws every glyph. */
+    font-family: 'JetBrainsMono Nerd Font Propo';
+    font-size: 14px;
+    font-weight: 500;
 }
 
 /* Text-only labels get the humanist face. */
-#window, #clock, #language { font-family: 'Liberation Sans', 'JetBrainsMono Nerd Font Propo'; }
+#window,
+#clock,
+#language {
+    font-family: 'Inter', 'Liberation Sans', 'JetBrainsMono Nerd Font Propo';
+}
 
 window#niri-bar {
-	background-color: transparent;
-	color: @frost;
+    background-color: transparent;
+    color: @frost;
 }
 
-#workspaces, #window, #clock, #media, #system, #power {
-	margin: 5px 0px;
-	padding: 0px 14px;
-	border-radius: 14px;
-	background-color: @glass;
-	border: 1px solid @edge;
+#workspaces,
+#window,
+#clock,
+#media,
+#system,
+#power {
+    margin: 5px 0px;
+    padding: 0px 14px;
+    border-radius: 14px;
+    background-color: @glass;
+    border: 1px solid @edge;
 }
-#workspaces { margin-left: 8px; padding: 0px 6px; }
-#power      { margin-right: 8px; }
 
-#workspaces button        { padding: 0px 5px; color: @teal; }
-#workspaces button.focused { color: @green; }
-#workspaces button.urgent  { color: @rose; }
-#workspaces button:hover   { color: @frost; }
+#workspaces {
+    margin-left: 8px;
+    padding: 0px 6px;
+}
 
-#window { color: @teal; font-weight: 400; }
+#power {
+    margin-right: 8px;
+}
+
+#workspaces button {
+    padding: 0px 5px;
+    color: @teal;
+}
+
+#workspaces button.focused {
+    color: @green;
+}
+
+#workspaces button.urgent {
+    color: @rose;
+}
+
+#workspaces button:hover {
+    color: @frost;
+}
+
+#window {
+    color: @teal;
+    font-weight: 400;
+}
 
 #clock {
-	background-image: linear-gradient(to right, rgba(163, 247, 191, 0.30), rgba(127, 219, 218, 0.18));
-	font-weight: 600;
-	padding: 0px 20px;
+    background-image: linear-gradient(to right, rgba(163, 247, 191, 0.30), rgba(127, 219, 218, 0.18));
+    font-weight: 600;
+    padding: 0px 20px;
 }
 
-#pulseaudio, #backlight, #network, #cpu, #memory, #temperature, #language, #battery { padding: 0px 7px; }
+#pulseaudio,
+#backlight,
+#network,
+#cpu,
+#memory,
+#temperature,
+#language,
+#battery {
+    padding: 0px 7px;
+}
 
-#pulseaudio.muted, #network.disconnected { color: rgba(224, 242, 241, 0.45); }
-#temperature.critical, #battery.critical:not(.charging) { color: @rose; }
-#battery.charging { color: @green; }
+#pulseaudio.muted,
+#network.disconnected {
+    color: rgba(224, 242, 241, 0.45);
+}
+
+#temperature.critical,
+#battery.critical:not(.charging) {
+    color: @rose;
+}
+
+#battery.charging {
+    color: @green;
+}
 
 tooltip {
-	background-color: rgba(11, 29, 38, 0.92);
-	border: 1px solid @edge;
-	border-radius: 12px;
+    background-color: rgba(11, 29, 38, 0.92);
+    border: 1px solid @edge;
+    border-radius: 12px;
 }
-tooltip label { color: @frost; padding: 8px 10px; }
+
+tooltip label {
+    color: @frost;
+    padding: 8px 10px;
+}
