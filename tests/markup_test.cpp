@@ -74,6 +74,19 @@ static_assert(runs("<span size='12288'>x</span>")[0].attrs.size.px(99) == 16);  
 static_assert(runs("<span size='x-large'>x</span>")[0].attrs.size.px(10) == 14);
 static_assert(runs("<span size='20px'><small>x</small></span>")[0].attrs.size.px(99) == 17);
 
+// evidence: witnesses (sizes from scripts are bounded: huge %, nested larger, the cap itself)
+static_assert(runs("<span size='1000px'><span size='1000%'>x</span></span>")[0].attrs.size.px(16) == markup::Size::max_px);
+static_assert(runs("<span size='1000%'><span size='1000%'><span size='1000%'>x</span></span></span>")[0]
+                  .attrs.size.px(16) == markup::Size::max_px);
+static_assert(runs("<big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big>"
+                   "<big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big>"
+                   "<big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big><big>x"
+                   "</big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big>"
+                   "</big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big>"
+                   "</big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big></big>")[0]
+                  .attrs.size.px(16) == markup::Size::max_px);
+static_assert(markup::Size{64 * 1000, 1000}.px(1) == 1000 && markup::Size{std::nullopt, 1}.px(16) == 1);
+
 // evidence: witnesses (weights by name and number; style; a font description with style and size)
 static_assert(runs("<span weight='light'>x</span>")[0].attrs.weight == 300);
 static_assert(runs("<span weight='600'>x</span>")[0].attrs.weight == 600);

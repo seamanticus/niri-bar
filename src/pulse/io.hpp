@@ -31,7 +31,9 @@ namespace nbar::pulse {
   addr.sun_family = AF_UNIX;
   if (path.size() >= sizeof addr.sun_path) return Fd{};
   std::memcpy(addr.sun_path, path.data(), path.size());
-  Fd fd{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)};
+  // Non-blocking: a server that stops reading fails the send (and the bar reconnects) instead
+  // of stalling every other module.
+  Fd fd{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0)};
   if (!fd || ::connect(fd.get(), reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0) return Fd{};
   return fd;
 }
@@ -54,7 +56,7 @@ namespace nbar::pulse {
   while (!out.empty()) {
     const auto n = ::send(fd, out.data(), out.size(), MSG_NOSIGNAL);
     if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) return false;
+    if (n <= 0) return false;  // includes EAGAIN: the server is not reading, treat it as gone
     out = out.subspan(static_cast<std::size_t>(n));
   }
   return true;

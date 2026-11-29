@@ -48,13 +48,15 @@ namespace nbar::net {
 }
 
 // Every datagram waiting on fd, each passed to f. Large dumps arrive as several datagrams.
+// Returns false when the socket overran and the kernel dropped messages (ENOBUFS).
 template <class F>
-inline void drain(int fd, F&& f) {
+inline bool drain(int fd, F&& f) {
   std::vector<std::uint8_t> buf(64 * 1024);
   for (;;) {
     const auto n = ::recv(fd, buf.data(), buf.size(), MSG_DONTWAIT);
     if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) return;  // EAGAIN; ENOBUFS (events dropped) is followed by a fresh dump below
+    if (n < 0 && errno == ENOBUFS) return false;
+    if (n <= 0) return true;  // EAGAIN
     f(std::span<const std::uint8_t>{buf.data(), static_cast<std::size_t>(n)});
   }
 }
@@ -81,14 +83,16 @@ struct Live {
   }
 
   void on_rt() {
-    drain(rt.get(), [&](std::span<const std::uint8_t> d) { (void)send_to_kernel(rt.get(), client.receive_rt(d)); });
+    if (!drain(rt.get(), [&](std::span<const std::uint8_t> d) { (void)send_to_kernel(rt.get(), client.receive_rt(d)); }))
+      (void)send_to_kernel(rt.get(), client.lost_rt());
   }
   void on_genl() {
-    drain(genl.get(), [&](std::span<const std::uint8_t> d) { client.receive_genl(d); });
+    (void)drain(genl.get(), [&](std::span<const std::uint8_t> d) { client.receive_genl(d); });  // a lost scan reply: scan() retries
   }
 
   // The interval's work: a scan request, and the bytes moved since the last sample.
   void sample() {
+    if (rt) (void)send_to_kernel(rt.get(), client.tick_rt());
     if (genl) (void)send_to_kernel(genl.get(), client.scan());
     const auto& s = client.state();
     const auto now = std::chrono::steady_clock::now();

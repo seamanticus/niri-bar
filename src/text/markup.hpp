@@ -28,9 +28,11 @@ struct Size {
   std::int32_t scale_pm = 1000;
   friend constexpr bool operator==(const Size&, const Size&) = default;
 
+  // At most max_px: relative sizes multiply without bound, and a glyph's bitmap grows with the square.
+  static constexpr std::int32_t max_px = 1000;
   [[nodiscard]] constexpr std::int32_t px(std::int32_t base_px) const {
     const std::int64_t abs = abs64 ? *abs64 : std::int64_t{base_px} * 64;
-    return static_cast<std::int32_t>(std::max<std::int64_t>(1, (abs * scale_pm + 32'000) / 64'000));
+    return static_cast<std::int32_t>(std::clamp<std::int64_t>((abs * scale_pm + 32'000) / 64'000, 1, max_px));
   }
 };
 
@@ -146,8 +148,13 @@ namespace detail {
       {"large", 1200},   {"x-large", 1440}, {"xx-large", 1728}};
   for (const auto& [k, pm] : keywords)
     if (v == k) return s = Size{std::nullopt, pm}, true;
-  if (v == "smaller") return s.scale_pm = static_cast<std::int32_t>(std::int64_t{s.scale_pm} * 1000 / 1200), true;
-  if (v == "larger") return s.scale_pm = static_cast<std::int32_t>(std::int64_t{s.scale_pm} * 1200 / 1000), true;
+  // Nested relative sizes stay within 1/1000x..1000x, so the per-mille scale never overflows.
+  const auto rescale = [&](std::int64_t pm) {
+    s.scale_pm = static_cast<std::int32_t>(std::clamp<std::int64_t>(pm, 1, 1'000'000));
+    return true;
+  };
+  if (v == "smaller") return rescale(std::int64_t{s.scale_pm} * 1000 / 1200);
+  if (v == "larger") return rescale(std::int64_t{s.scale_pm} * 1200 / 1000);
   const auto set_px64 = [&](std::int64_t px64) {
     if (px64 <= 0 || px64 > 64 * 1000) return false;
     s = Size{static_cast<std::int32_t>(px64), 1000};
@@ -164,7 +171,7 @@ namespace detail {
   if (v.ends_with('%')) {
     const auto m = milli(v.substr(0, v.size() - 1));
     if (!m || *m == 0 || *m > 1'000'000) return false;
-    s.scale_pm = static_cast<std::int32_t>(std::int64_t{s.scale_pm} * *m / 100'000);
+    s.scale_pm = static_cast<std::int32_t>(std::clamp<std::int64_t>(std::int64_t{s.scale_pm} * *m / 100'000, 1, 1'000'000));
     return true;
   }
   const auto m = milli(v);

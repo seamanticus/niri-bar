@@ -192,6 +192,37 @@ constexpr bool client() {
 }
 static_assert(client());
 
+// evidence: witnesses (a dump whose NLMSG_DONE never comes is asked again after two samples; so is a
+// scan; an overrun queues every dump again; an answered dump resets the watchdog)
+constexpr bool lost_replies() {
+  net::Client c{std::nullopt};
+  (void)c.start_rt();                                              // route dump, seq 1, never answered
+  if (!c.tick_rt().empty()) return false;                          // one sample: still waiting
+  const auto again = net::split(c.tick_rt());                      // two: asked again
+  if (again.size() != 1 || again[0].type != 26 || again[0].seq != 2) return false;
+  if (!c.tick_rt().empty()) return false;                          // one sample into the retried dump
+  (void)c.receive_rt(Kernel{}.msg(1, 2, 2));                       // part of its reply arrives (no DONE yet)
+  if (!c.tick_rt().empty()) return false;                          // so the next sample does not give up
+  (void)c.receive_rt(cat({route(3, {192, 168, 1, 1}, 600), Kernel{}.u32(0).msg(3, 2, 2)}));  // answered: link dump next
+  if (!c.tick_rt().empty()) return false;
+  (void)c.receive_rt(Kernel{}.u32(0).msg(3, 2, 3));                // link done; addr next (seq 4)
+  (void)c.receive_rt(Kernel{}.u32(0).msg(3, 2, 4));                // addr done: idle
+  if (!c.tick_rt().empty() || !c.tick_rt().empty()) return false;  // nothing in flight, nothing to retry
+  const auto redump = net::split(c.lost_rt());
+  if (redump.size() != 1 || redump[0].type != 26) return false;    // overrun: everything again, routes first
+
+  net::Client w{std::nullopt};
+  (void)w.start_rt();
+  (void)w.receive_rt(cat({route(3, {192, 168, 1, 1}, 600), Kernel{}.u32(0).msg(3, 2, 1)}));
+  (void)w.receive_rt(cat({link(3, "wlan0", up_running, true), Kernel{}.u32(0).msg(3, 2, 2)}));
+  (void)w.receive_rt(Kernel{}.u32(0).msg(3, 2, 3));
+  w.receive_genl(Kernel{}.u8(1).u8(1).u16(0).attr(1, Kernel{}.u16(28).b).attr_str(2, "nl80211").msg(16, 0, 1));
+  if (w.scan().empty()) return false;   // scan 1 in flight, its reply lost
+  if (!w.scan().empty()) return false;  // next sample: still waiting
+  return !w.scan().empty();             // the one after: asked again
+}
+static_assert(lost_replies());
+
 // evidence: witnesses (/proc/net/dev: received and transmitted bytes of one interface)
 constexpr std::string_view netdev =
     "Inter-|   Receive                                                |  Transmit\n"

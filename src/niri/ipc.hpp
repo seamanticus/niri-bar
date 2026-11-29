@@ -28,7 +28,8 @@ namespace nbar::niri {
   const std::size_t n = std::strlen(path);
   if (n >= sizeof addr.sun_path) return Fd{};
   std::memcpy(addr.sun_path, path, n);
-  Fd fd{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)};
+  // Non-blocking: a niri that stops reading must not stall the bar (a send then fails instead).
+  Fd fd{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0)};
   if (!fd || ::connect(fd.get(), reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0) return Fd{};
   return fd;
 }

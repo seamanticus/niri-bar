@@ -202,6 +202,19 @@ constexpr void apply(Style& s, const Declaration& d) {
 class Stylesheet {
  public:
   [[nodiscard]] constexpr const std::vector<Rule>& rules() const { return rules_; }
+  // Whether any rule depends on :hover, so a hover change can change what is drawn.
+  [[nodiscard]] constexpr bool uses_hover() const {
+    const auto any = [](this const auto& self, const Compound& c) -> bool {
+      if (c.hover) return true;
+      for (const auto& n : c.negated)
+        if (self(n)) return true;
+      return false;
+    };
+    for (const auto& r : rules_)
+      for (const auto& p : r.selector.parts)
+        if (any(p)) return true;
+    return false;
+  }
 
   // defaults' rules placed before this sheet's, so every rule here wins a specificity tie.
   [[nodiscard]] constexpr Stylesheet under(const Stylesheet& defaults) const {
@@ -769,7 +782,7 @@ class Parser {
     }
     if (name == "font-size") {
       auto l = length(value, where, false);
-      if (!l || *l == 0) return Diagnostic{where.line, where.column, "font-size: expected a size in px"};
+      if (!l || *l == 0 || *l > 1000) return Diagnostic{where.line, where.column, "font-size: expected a size from 1px to 1000px"};
       out.push_back({Property::font_size, *l});
       return std::nullopt;
     }

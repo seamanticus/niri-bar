@@ -174,6 +174,9 @@ class Client {
                               std::int32_t height) {
     Bar* b = find_bar(output);
     if (!b || !b->main.surface || !b->main.configured || !wm_base_ || width <= 0 || height <= 0) return;
+    // A script's tooltip can measure any size; the output's width (the bar's) bounds both sides,
+    // as the output's height is not known here and is rarely more than its width.
+    width = std::min(width, b->main.width), height = std::min(height, b->main.width);
     const std::array<std::int32_t, 4> want{x, w, width, height};
     if (b->tip.surface && b->tip_request == want) {
       b->tip.dirty = true;

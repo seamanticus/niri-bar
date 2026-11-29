@@ -14,4 +14,13 @@ namespace nbar {
   return ts.tv_sec;
 }
 
+// Whole seconds since boot, counting suspend. Interval deadlines use it: unlike the wall clock
+// it never jumps back (a step back would stall every interval), and after resume it is past
+// every deadline that elapsed while asleep, so modules refresh at once.
+[[nodiscard]] inline std::time_t boot_seconds() {
+  timespec ts{};
+  ::clock_gettime(CLOCK_BOOTTIME, &ts);
+  return ts.tv_sec;
+}
+
 }  // namespace nbar

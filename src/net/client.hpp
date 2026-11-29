@@ -33,6 +33,7 @@ class Client {
   [[nodiscard]] constexpr std::vector<std::uint8_t> receive_rt(Bytes dgram) {
     bool finished = false;
     for (const auto& h : split(dgram)) {
+      if (h.seq == rt_seq_) rt_idle_ = 0;
       if (h.type == nl::done || h.type == nl::error) {
         if (h.seq == rt_seq_ && dumping_) finished = true;
         continue;
@@ -52,6 +53,24 @@ class Client {
     return dumping_ ? std::vector<std::uint8_t>{} : next_dump();
   }
 
+  // The socket overran (ENOBUFS): events were dropped, so everything is dumped afresh. Dump
+  // replies themselves are built as we read and are not lost this way.
+  [[nodiscard]] constexpr std::vector<std::uint8_t> lost_rt() {
+    if (!s_.want) queue(Dump::route);
+    queue(Dump::link), queue(Dump::addr);
+    return dumping_ ? std::vector<std::uint8_t>{} : next_dump();
+  }
+
+  // Once per sample: a dump or scan unanswered for two samples is given up and asked again,
+  // so one reply that never comes cannot freeze the module.
+  [[nodiscard]] constexpr std::vector<std::uint8_t> tick_rt() {
+    if (!dumping_ || ++rt_idle_ < 2) return {};
+    rt_idle_ = 0;
+    queued_.insert(queued_.begin(), *dumping_);
+    dumping_.reset();
+    return next_dump();
+  }
+
   // nl80211: CTRL_CMD_GETFAMILY for "nl80211".
   [[nodiscard]] constexpr std::vector<std::uint8_t> start_genl() {
     return Message{nl::genl_ctrl, nl::f_request, ++genl_seq_}
@@ -63,8 +82,9 @@ class Client {
   // A scan-results dump for the followed interface; empty while the family is unknown, a scan
   // is in flight, or there is no interface.
   [[nodiscard]] constexpr std::vector<std::uint8_t> scan() {
+    if (scanning_ && ++scan_idle_ >= 2) scanning_ = false;  // its replies are given up on (see tick_rt)
     if (!family_ || scanning_ || s_.ifindex < 0 || !s_.carrier) return {};
-    scanning_ = true, found_.reset();
+    scanning_ = true, scan_idle_ = 0, found_.reset();
     return Message{*family_, static_cast<std::uint16_t>(nl::f_request | nl::f_dump), ++genl_seq_}
         .raw({nl::nl80211_get_scan, 0, 0, 0})
         .attr_u32(nl::nl80211_ifindex, static_cast<std::uint32_t>(s_.ifindex))
@@ -122,6 +142,7 @@ class Client {
 
   State s_;
   std::uint32_t rt_seq_ = 0, genl_seq_ = 0;
+  std::int32_t rt_idle_ = 0, scan_idle_ = 0;  // samples since the dump or scan in flight last answered
   std::optional<Dump> dumping_;
   std::vector<Dump> queued_;
   std::optional<std::uint16_t> family_;
