@@ -11,6 +11,7 @@
 #include "modules/niri.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
+#include "text/markup.hpp"
 
 namespace {
 
@@ -201,14 +202,16 @@ constexpr bool empty_workspace() {
 }
 static_assert(empty_workspace());
 
-// evidence: witnesses (the real config's language format; each field; unknown layout; no layouts)
+// evidence: witnesses (the real config's language format, drawn uppercase; each field; unknown layout; no layouts)
 constexpr bool language() {
   const auto s = started();
   const auto r = niri::parse_registry(registry_xml);
   const auto other = after({R"j({"KeyboardLayoutSwitched":{"idx":1}})j"});
   auto unknown = started();
   (void)niri::apply(unknown, R"j({"KeyboardLayoutsChanged":{"keyboard_layouts":{"names":["Klingon"],"current_idx":0}}})j");
-  return modules::language_text(s, r, templ("<span text_transform='uppercase'>{shortDescription}</span>")) == "en" &&
+  // The real config's format: markup out, and drawn as "EN".
+  const auto real = modules::language_text(s, r, templ("<span text_transform='uppercase'>{shortDescription}</span>"));
+  return real == "<span text_transform='uppercase'>en</span>" && markup::plain(*markup::parse(real)) == "EN" &&
          modules::language_text(other, r, templ(" {short} {long} ")) == "br Portuguese (Brazil)" &&
          modules::language_text(s, r, templ("{}")) == "English (US)" &&
          modules::language_text(unknown, r, templ("{}")) == "Klingon" &&
@@ -216,5 +219,16 @@ constexpr bool language() {
          modules::language_text(niri::State{}, r, templ("{}")).empty();
 }
 static_assert(language());
+
+// evidence: witnesses (a title with markup characters is escaped: shown literally, label intact)
+constexpr bool escaped_title() {
+  auto s = started();
+  (void)niri::apply(s, R"j({"WindowOpenedOrChanged":{"window":{"id":10,"title":"a <b> & c","app_id":"foot","workspace_id":1,"is_focused":true}}})j");
+  modules::WindowConfig cfg;
+  const auto v = modules::window_view(s, cfg, templ("<i>{title}</i>"), "DP-1");
+  const auto r = markup::parse(v.text);
+  return v.text == "<i>a &lt;b&gt; &amp; c</i>" && r && markup::plain(*r) == "a <b> & c" && r->front().attrs.italic == true;
+}
+static_assert(escaped_title());
 
 }  // namespace

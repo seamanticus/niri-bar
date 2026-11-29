@@ -500,7 +500,7 @@ inline void update_clock(Clock& c, std::time_t now) {
   std::vector<std::string> alts;
   if (!o.alt.empty()) alts.push_back(o.alt);
   const auto ic = icon(m.cfg.format_icons, o.percentage, alts);
-  return markup_to_text(m.fmt.render(
+  return (m.fmt.render(
       [&](std::string_view f) -> format::Arg {
         if (f.empty() || f == "text") return o.text;
         if (f == "icon") return ic;
@@ -536,7 +536,7 @@ inline void update_clock(Clock& c, std::time_t now) {
   if (!t || text.empty()) return {};  // every format was checked at load; empty hides, as in Waybar
   std::vector<std::string> alts{status + "-" + b.state, status, b.state};
   const auto ic = icon(b.cfg.format_icons, b.info.capacity, alts);
-  return markup_to_text(t->render(
+  return (t->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return ic;
         if (f == "power") return *json::Number::make(b.info.power_uw, -6);
@@ -560,7 +560,7 @@ inline void update_clock(Clock& c, std::time_t now) {
   auto t = format::Template::parse(chosen);
   if (!t || chosen.empty()) return {};
   const auto ic = icon(b.cfg.format_icons, percent, {});
-  return markup_to_text(t->render(
+  return (t->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return ic;
         return *json::Number::make(percent, 0);  // {} and {percent}
@@ -568,17 +568,36 @@ inline void update_clock(Clock& c, std::time_t now) {
       [](const std::string&) { return std::string{}; }));
 }
 
-// GTK's min-length is a width in characters; for the bar's monospace font, centring the
-// text in that many code points draws the same.
-[[nodiscard]] constexpr std::string fit(std::string text, const LabelKeys& k) {
-  if (text.empty()) return text;
-  text = limit(std::move(text), k.max_length);
-  const auto len = format::code_points(text);
+// A label from markup: its runs (or, for markup that does not parse, its tags dropped), cut
+// to max-length and padded to min-length. GTK's min-length is a width in characters; for the
+// bar's monospace font, centring the text in that many code points draws the same. A bar
+// label is one line: newlines become spaces.
+struct Label {
+  std::string text;
+  std::vector<markup::Run> runs;
+};
+
+[[nodiscard]] constexpr Label fit(std::string_view m, const LabelKeys& k) {
+  auto runs = markup::runs_or_plain(m, markup_to_text(m));
+  for (auto& r : runs)
+    for (auto& c : r.text)
+      if (c == '\n') c = ' ';
+  runs = limit_runs(std::move(runs), k.max_length);
+  std::size_t len = 0;
+  for (const auto& r : runs) len += format::code_points(r.text);
+  if (len == 0) return {};
   if (k.min_length && std::size_t(*k.min_length) > len) {
     const std::size_t gap = std::size_t(*k.min_length) - len;
-    text = std::string(gap / 2, ' ') + text + std::string(gap - gap / 2, ' ');
+    runs.insert(runs.begin(), markup::Run{std::string(gap / 2, ' '), {}});
+    runs.push_back({std::string(gap - gap / 2, ' '), {}});
   }
-  return text;
+  return {markup::plain(runs), std::move(runs)};
+}
+
+constexpr void set_label(layout::Widget& w, std::string_view m, const LabelKeys& k) {
+  auto l = fit(m, k);
+  w.text = std::move(l.text);
+  w.runs = std::move(l.runs);
 }
 
 // The command a button or scroll runs on a module's label keys; nullopt when the key is
@@ -648,8 +667,7 @@ struct Response {
       bar.modules[i]);
 }
 
-// The text a module's tooltip shows, as Waybar fills it; empty: no tooltip. Markup is reduced
-// to text like the labels'.
+// The markup a module's tooltip shows, as Waybar fills it; empty: no tooltip.
 [[nodiscard]] inline std::string tooltip_text(const Bar& bar, std::size_t i, std::string_view output, std::time_t now) {
   return std::visit(
       [&](const auto& m) -> std::string {
@@ -663,7 +681,7 @@ struct Response {
             std::tm tm{};
             if (!::localtime_r(&now, &tm)) return {};
             const Date today{tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday};
-            return markup_to_text(clock_tooltip(*m.tooltip_fmt, m.calendar, m.view, today,
+            return (clock_tooltip(*m.tooltip_fmt, m.calendar, m.view, today,
                                                 [&](const std::string& spec) { return strftime_local(spec, now); }));
           } else if constexpr (std::is_same_v<T, Custom>) {
             if (m.failed || !m.output) return {};
@@ -673,7 +691,7 @@ struct Response {
               if (!t) return {};
               std::vector<std::string> alts;
               if (!o.alt.empty()) alts.push_back(o.alt);
-              return markup_to_text(t->render(
+              return (t->render(
                   [&](std::string_view f) -> format::Arg {
                     if (f == "tooltip") return o.tooltip;
                     if (f == "alt") return o.alt;
@@ -683,7 +701,7 @@ struct Response {
                   },
                   [](const std::string&) { return std::string{}; }));
             }
-            return o.text == o.tooltip ? custom_text(m) : markup_to_text(o.tooltip);
+            return o.text == o.tooltip ? custom_text(m) : o.tooltip;
           } else if constexpr (std::is_same_v<T, WindowTitle>) {
             const auto* ws = [&]() -> const niri::Workspace* {
               for (const auto& w : bar.niri.workspaces)
@@ -691,7 +709,7 @@ struct Response {
               return nullptr;
             }();
             const auto* win = ws && ws->active_window ? bar.niri.window(*ws->active_window) : nullptr;
-            return win ? win->title : std::string{};
+            return win ? markup::escape(win->title) : std::string{};
           } else if constexpr (std::is_same_v<T, Language>) {
             return {};
           } else if constexpr (std::is_same_v<T, Battery>) {
@@ -733,12 +751,13 @@ struct Response {
             for (const auto member : m.members) w.children.push_back(self(self, member));
           } else if constexpr (std::is_same_v<T, Clock>) {
             w.element = "label";
-            w.text = fit(m.text, m.cfg);
+            set_label(w, m.text, m.cfg);
           } else if constexpr (std::is_same_v<T, Workspaces>) {
             w.element = "box";
             for (auto& b : workspace_buttons(bar.niri, m.cfg, m.fmt, output)) {
               layout::Widget label;
-              label.element = "label", label.text = std::move(b.text);
+              label.element = "label";
+              set_label(label, b.text, LabelKeys{});
               layout::Widget button;
               button.element = "button", button.id = std::move(b.css_id), button.classes = std::move(b.classes);
               button.module = i;
@@ -749,51 +768,51 @@ struct Response {
           } else if constexpr (std::is_same_v<T, WindowTitle>) {
             auto v = window_view(bar.niri, m.cfg, m.fmt, output);
             w.element = "label";
-            w.text = fit(std::move(v.text), m.cfg);
+            set_label(w, std::move(v.text), m.cfg);
             for (auto& cls : v.bar_classes) window_classes.push_back(std::move(cls));
           } else if constexpr (std::is_same_v<T, Language>) {
             w.element = "label";
-            w.text = fit(language_text(bar.niri, bar.xkb, m.fmt), m.cfg);
+            set_label(w, language_text(bar.niri, bar.xkb, m.fmt), m.cfg);
           } else if constexpr (std::is_same_v<T, Battery>) {
             w.element = "label";
-            w.text = fit(battery_text(m), m.cfg);
+            set_label(w, battery_text(m), m.cfg);
             if (m.dir) {
               w.classes.push_back(status_class(m.info.status));
               if (!m.state.empty()) w.classes.push_back(m.state), window_classes.push_back("battery-" + m.state);
             }
           } else if constexpr (std::is_same_v<T, Cpu>) {
             w.element = "label";
-            w.text = fit(m.last.empty() ? std::string{} : cpu_text(m.reading, m.cfg, m.section), m.cfg);
+            set_label(w, m.last.empty() ? std::string{} : cpu_text(m.reading, m.cfg, m.section), m.cfg);
             if (!m.reading.usage.empty())
               if (auto st = state_of(m.cfg.states, m.reading.usage[0], false); !st.empty()) w.classes.push_back(std::move(st));
           } else if constexpr (std::is_same_v<T, Memory>) {
             w.element = "label";
-            w.text = fit(memory_text(m.info, m.cfg, m.section), m.cfg);
+            set_label(w, memory_text(m.info, m.cfg, m.section), m.cfg);
             if (auto st = state_of(m.cfg.states, sys::used_percent(m.info.total, m.info.available), false); !st.empty())
               w.classes.push_back(std::move(st));
           } else if constexpr (std::is_same_v<T, Thermometer>) {
             w.element = "label";
-            w.text = fit(m.reading ? temperature_text(*m.reading, m.cfg, m.section) : std::string{}, m.cfg);
+            set_label(w, m.reading ? temperature_text(*m.reading, m.cfg, m.section) : std::string{}, m.cfg);
             if (m.reading)
               if (const auto st = temperature_state(m.reading->c, m.cfg); !st.empty()) w.classes.emplace_back(st);
           } else if constexpr (std::is_same_v<T, Pulseaudio>) {
             w.element = "label";
-            w.text = fit(m.sock ? pulseaudio_text(m.client, m.cfg, m.section) : std::string{}, m.cfg);
+            set_label(w, m.sock ? pulseaudio_text(m.client, m.cfg, m.section) : std::string{}, m.cfg);
             if (m.sock)
               for (auto& cls : pulseaudio_classes(m.client, m.cfg)) w.classes.push_back(std::move(cls));
           } else if constexpr (std::is_same_v<T, Network>) {
             w.element = "label";
             const auto& st = m.live->client.state();
-            w.text = fit(network_text(st, m.live->traffic, m.live->link_speed, m.cfg, m.section), m.cfg);
+            set_label(w, network_text(st, m.live->traffic, m.live->link_speed, m.cfg, m.section), m.cfg);
             for (auto& cls : network_classes(st, m.cfg)) w.classes.push_back(std::move(cls));
           } else if constexpr (std::is_same_v<T, Backlight>) {
             w.element = "label";
-            w.text = fit(backlight_text(m), m.cfg);
+            set_label(w, backlight_text(m), m.cfg);
             if (m.device)
               if (auto s = state_of(m.cfg.states, backlight_percent(*m.device), false); !s.empty()) w.classes.push_back(std::move(s));
           } else {
             w.element = "label";
-            w.text = fit(custom_text(m), m.cfg);
+            set_label(w, custom_text(m), m.cfg);
             if (m.output)
               for (const auto& cls : m.output->classes) w.classes.push_back(cls);
           }

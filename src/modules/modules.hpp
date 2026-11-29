@@ -15,6 +15,7 @@
 #include "config/json.hpp"
 #include "config/map.hpp"
 #include "format.hpp"
+#include "text/markup.hpp"
 
 // The modules this build draws, their config sections, and the pure part of what they do.
 namespace nbar::modules {
@@ -231,6 +232,33 @@ class LineBuffer {
     }
     out.push_back(m[i++]);
   }
+  return out;
+}
+
+// limit() on runs: the visible text cut to max_length code points, the ellipsis in the
+// attributes of the run it follows.
+[[nodiscard]] constexpr std::vector<markup::Run> limit_runs(std::vector<markup::Run> runs,
+                                                            std::optional<std::int32_t> max_length) {
+  std::size_t total = 0;
+  for (const auto& r : runs) total += format::code_points(r.text);
+  if (!max_length || *max_length <= 0 || total <= std::size_t(*max_length)) return runs;
+  std::size_t keep = std::size_t(*max_length) - 1;
+  std::vector<markup::Run> out;
+  for (auto& r : runs) {
+    if (keep == 0) break;
+    std::string cut;
+    for (const char c : r.text) {
+      if ((static_cast<unsigned char>(c) & 0xC0) != 0x80) {
+        if (keep == 0) break;
+        --keep;
+      }
+      cut.push_back(c);
+    }
+    // A code point's continuation bytes follow it.
+    out.push_back({std::move(cut), r.attrs});
+  }
+  const auto attrs = out.empty() ? markup::Attrs{} : out.back().attrs;
+  out.push_back({"\u2026", attrs});
   return out;
 }
 

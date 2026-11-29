@@ -77,7 +77,7 @@ struct CpuReading {
   if (!t || chosen.empty()) return {};
   const std::vector<std::string> alts{state};
   const auto num = [](std::int64_t v) { return *json::Number::make(v, 0); };
-  return markup_to_text(t->render(
+  return (t->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return icon(cfg.format_icons, total, alts);
         if (f == "icons") {
@@ -116,7 +116,7 @@ struct CpuReading {
   const auto t = format::Template::parse(chosen);
   if (!t || chosen.empty()) return {};
   const std::vector<std::string> alts{state};
-  return markup_to_text(t->render(
+  return (t->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return icon(cfg.format_icons, percent, alts);
         if (f == "total") return sys::in_unit(m.total, unit);
@@ -147,7 +147,7 @@ struct CpuReading {
   const auto tpl = format::Template::parse(chosen);
   if (!tpl || chosen.empty()) return {};
   const auto num = [](std::int64_t v) { return *json::Number::make(v, 0); };
-  return markup_to_text(tpl->render(
+  return (tpl->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return icon(cfg.format_icons, t.c, {}, cfg.critical_threshold.value_or(0));
         if (f == "temperatureF") return num(t.f);

@@ -90,9 +90,9 @@ struct Traffic {
   const auto family = cfg.family.value_or(Family::ipv4);
   const auto num = [](std::int64_t v) { return *json::Number::make(v, 0); };
   const auto down = per_second(t.down, t.ms), up = per_second(t.up, t.ms);
-  return markup_to_text(tpl->render(
+  return (tpl->render(
       [&](std::string_view f) -> format::Arg {
-        if (f == "essid") return w.essid;
+        if (f == "essid") return markup::escape(w.essid);
         if (f == "bssid") return w.bssid;
         if (f == "signaldBm") return num(w.dbm);
         if (f == "signalStrength") return num(w.strength);

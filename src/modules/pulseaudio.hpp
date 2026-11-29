@@ -78,7 +78,8 @@ inline constexpr std::string_view source_fields[] = {"", "volume", "source_desc"
   // Waybar's tooltip: tooltip-format with the label's fields, else the sink's description.
   const auto chosen = tooltip ? tooltip_base(section, "")
                               : pulse_format(section, pulse::is_bluetooth(*sink), sink->muted, state, cfg.format.value_or("{volume}%"));
-  const std::string sink_desc = one_line(sink->description), source_desc = source ? one_line(source->description) : "";
+  const std::string sink_desc = markup::escape(one_line(sink->description)),
+                    source_desc = source ? markup::escape(one_line(source->description)) : "";
   if (tooltip && chosen.empty()) return sink_desc;
   const auto tpl = format::Template::parse(chosen);
   if (!tpl || chosen.empty()) return {};
@@ -96,7 +97,7 @@ inline constexpr std::string_view source_fields[] = {"", "volume", "source_desc"
                        no_time)
                  : std::string{};
   const auto ic = icon(cfg.format_icons, volume, pulse_icon_keys(*sink, source));
-  return markup_to_text(tpl->render(
+  return (tpl->render(
       [&](std::string_view f) -> format::Arg {
         if (f == "icon") return ic;
         if (f == "desc") return sink_desc;

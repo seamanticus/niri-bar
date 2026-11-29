@@ -13,6 +13,7 @@
 #include "modules/modules.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
+#include "text/markup.hpp"
 
 // niri/workspaces, niri/window and niri/language: what each shows on one output, as Waybar's
 // niri modules compute it from the same state.
@@ -89,13 +90,13 @@ struct WorkspaceButton {
                                                          {w.output == output, "current_output"}};
     for (const auto& [on, cls] : classes)
       if (on) b.classes.emplace_back(cls);
-    b.text = markup_to_text(fmt.render(
+    b.text = (fmt.render(
         [&](std::string_view f) -> format::Arg {
           if (f == "icon") return workspace_icon(cfg.format_icons, w, value);
-          if (f == "name") return w.name.value_or("");
+          if (f == "name") return markup::escape(w.name.value_or(""));
           if (f == "index") return *json::Number::make(w.idx, 0);
           if (f == "output") return w.output;
-          return value;  // {} and {value}
+          return markup::escape(value);  // {} and {value}
         },
         [](const std::string&) { return std::string{}; }));
     out.push_back(std::move(b));
@@ -132,12 +133,12 @@ struct WindowView {
     if (solo) v.bar_classes.emplace_back("solo");
   }
   if (!win && !cfg.show_empty) return v;
-  v.text = markup_to_text(fmt.render(
+  v.text = (fmt.render(
       [&](std::string_view f) -> format::Arg {
-        if (f == "app_id") return win ? win->app_id : std::string{};
+        if (f == "app_id") return win ? markup::escape(win->app_id) : std::string{};
         if (f == "col") return *json::Number::make(col, 0);
         if (f == "max_col") return *json::Number::make(max_col, 0);
-        return win ? win->title : std::string{};  // {} and {title}
+        return win ? markup::escape(win->title) : std::string{};  // {} and {title}
       },
       [](const std::string&) { return std::string{}; }));
   return v;
@@ -161,7 +162,7 @@ struct WindowView {
   // Waybar trims the result.
   const auto first = text.find_first_not_of(" \t\n");
   if (first == text.npos) return {};
-  return markup_to_text(text.substr(first, text.find_last_not_of(" \t\n") - first + 1));
+  return text.substr(first, text.find_last_not_of(" \t\n") - first + 1);
 }
 
 }  // namespace nbar::modules

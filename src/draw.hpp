@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "draw_text.hpp"
 #include "layout.hpp"
 #include "paint.hpp"
 #include "style/css.hpp"
@@ -34,11 +35,18 @@ constexpr void to_buffer(layout::Widget& w, std::uint32_t s) {
   for (auto& c : w.children) to_buffer(c, s);
 }
 
+// A label's runs: its markup's, or its text in the label's own style.
+[[nodiscard]] inline const std::vector<markup::Run>& runs_of(const layout::Widget& w, std::vector<markup::Run>& scratch) {
+  if (!w.runs.empty()) return w.runs;
+  scratch = {markup::Run{w.text, {}}};
+  return scratch;
+}
+
 // Text widths at each label's own font, for layout::measure.
 inline void measure_text(layout::Widget& w, text::Library& fonts) {
   if (w.element == "label") {
-    const auto* face = fonts.get(w.style.font_family, w.style.font_weight);
-    w.text_width = face ? face->shape(w.text, w.style.font_size).width : 0;
+    std::vector<markup::Run> scratch;
+    w.text_width = width_of(lay_out(runs_of(w, scratch), w.style, fonts));
   }
   for (auto& c : w.children) measure_text(c, fonts);
 }
@@ -102,17 +110,13 @@ inline void paint_widget(paint::Canvas& c, const layout::Widget& w, std::int32_t
   const std::int32_t y0 = s.margin.top, y1 = height - s.margin.bottom;
   draw_box(c, x0, y0, x1 - x0, y1 - y0, s);
   if (w.element == "label") {
-    auto* face = fonts.get(s.font_family, s.font_weight);
-    if (!face) return;
-    const std::int32_t size = s.font_size;
+    std::vector<markup::Run> scratch;
+    const auto lines = lay_out(runs_of(w, scratch), s, fonts);
     const std::int32_t top = y0 + s.border_width.top + s.padding.top;
     const std::int32_t bottom = y1 - s.border_width.bottom - s.padding.bottom;
-    const std::int32_t ascent = face->ascent(size), descent = face->descent(size);
-    const std::int32_t baseline = top + (bottom - top - ascent - descent) / 2 + ascent;
     std::int32_t x = x0 + s.border_width.left + s.padding.left;
     x += (std::max(w.text_width, s.min_width) - w.text_width) / 2;
-    const auto run = face->shape(w.text, size);
-    for (const auto& g : run.glyphs) c.glyph(face->glyph(g.glyph, size), x + g.x, baseline, s.color);
+    paint_lines(c, lines, x, top + (bottom - top - height_of(lines)) / 2);
     return;
   }
   for (const auto& child : w.children) paint_widget(c, child, height, fonts);
@@ -149,57 +153,43 @@ struct TooltipStyle {
   return {sheet.computed(tip), sheet.computed(label)};
 }
 
-[[nodiscard]] inline std::vector<std::string_view> lines_of(std::string_view text) {
-  std::vector<std::string_view> out;
-  while (true) {
-    const auto nl = text.find('\n');
-    out.push_back(text.substr(0, nl));
-    if (nl == text.npos) return out;
-    text.remove_prefix(nl + 1);
-  }
-}
-
 // Everything around the text: padding, border and margin of both nodes, on one axis.
 [[nodiscard]] constexpr std::int32_t tooltip_chrome(const style::Style& s, bool vertical) {
   const auto sum = [&](const style::Edges& e) { return vertical ? e.top + e.bottom : e.left + e.right; };
   return sum(s.padding) + sum(s.border_width) + sum(s.margin);
 }
 
-// The tooltip's size in pixels at style scale s (logical when s is 120).
-[[nodiscard]] inline std::pair<std::int32_t, std::int32_t> tooltip_size(std::string_view text, const TooltipStyle& st,
-                                                                        std::uint32_t scale120, text::Library& fonts) {
-  auto* face = fonts.get(st.label.font_family, st.label.font_weight);
-  if (!face) return {0, 0};
-  const auto size = px(st.label.font_size, scale120);
-  std::int32_t w = 0, lines = 0;
-  for (const auto line : lines_of(text)) w = std::max(w, face->shape(line, size).width), ++lines;
-  const std::int32_t h = lines * (face->ascent(size) + face->descent(size));
-  const auto chrome = [&](bool v) { return px(tooltip_chrome(st.box, v), scale120) + px(tooltip_chrome(st.label, v), scale120); };
-  return {w + chrome(false), h + chrome(true)};
+// The tooltip's label style at a scale: sizes in buffer pixels.
+[[nodiscard]] inline style::Style scaled_style(style::Style s, std::uint32_t scale120) {
+  s.margin = px(s.margin, scale120), s.padding = px(s.padding, scale120), s.border_width = px(s.border_width, scale120);
+  s.border_radius = px(s.border_radius, scale120), s.font_size = px(s.font_size, scale120);
+  return s;
 }
 
-inline void draw_tooltip(paint::Canvas& c, std::string_view text, const TooltipStyle& st, std::uint32_t scale120,
+[[nodiscard]] inline std::vector<Line> tooltip_lines(std::string_view m, const TooltipStyle& st, std::uint32_t scale120,
+                                                     text::Library& fonts) {
+  return lay_out(markup::runs_or_plain(m, std::string{m}), scaled_style(st.label, scale120), fonts);
+}
+
+// The tooltip's size in pixels at scale120 (logical when it is 120).
+[[nodiscard]] inline std::pair<std::int32_t, std::int32_t> tooltip_size(std::string_view m, const TooltipStyle& st,
+                                                                        std::uint32_t scale120, text::Library& fonts) {
+  const auto lines = tooltip_lines(m, st, scale120, fonts);
+  const auto chrome = [&](bool v) { return px(tooltip_chrome(st.box, v), scale120) + px(tooltip_chrome(st.label, v), scale120); };
+  return {width_of(lines) + chrome(false), height_of(lines) + chrome(true)};
+}
+
+inline void draw_tooltip(paint::Canvas& c, std::string_view m, const TooltipStyle& st, std::uint32_t scale120,
                          text::Library& fonts) {
   c.fill(0, 0, c.width(), c.height(), {0, 0, 0, 0});
-  auto box = st.box, label = st.label;
-  for (auto* s : {&box, &label}) {
-    s->margin = px(s->margin, scale120), s->padding = px(s->padding, scale120);
-    s->border_width = px(s->border_width, scale120), s->border_radius = px(s->border_radius, scale120);
-  }
-  const auto& m = box.margin;
-  draw_box(c, m.left, m.top, c.width() - m.left - m.right, c.height() - m.top - m.bottom, box);
-  auto* face = fonts.get(label.font_family, label.font_weight);
-  if (!face) return;
-  const auto size = px(label.font_size, scale120);
-  const std::int32_t line_h = face->ascent(size) + face->descent(size);
-  const std::int32_t x = m.left + box.border_width.left + box.padding.left + label.margin.left + label.border_width.left +
+  const auto box = scaled_style(st.box, scale120), label = scaled_style(st.label, scale120);
+  const auto& mg = box.margin;
+  draw_box(c, mg.left, mg.top, c.width() - mg.left - mg.right, c.height() - mg.top - mg.bottom, box);
+  const std::int32_t x = mg.left + box.border_width.left + box.padding.left + label.margin.left + label.border_width.left +
                          label.padding.left;
-  std::int32_t baseline = m.top + box.border_width.top + box.padding.top + label.margin.top + label.border_width.top +
-                          label.padding.top + face->ascent(size);
-  for (const auto line : lines_of(text)) {
-    for (const auto& g : face->shape(line, size).glyphs) c.glyph(face->glyph(g.glyph, size), x + g.x, baseline, label.color);
-    baseline += line_h;
-  }
+  const std::int32_t y = mg.top + box.border_width.top + box.padding.top + label.margin.top + label.border_width.top +
+                         label.padding.top;
+  paint_lines(c, tooltip_lines(m, st, scale120, fonts), x, y);
 }
 
 // The height a bar needs for its text when the config sets none: the tallest label's line

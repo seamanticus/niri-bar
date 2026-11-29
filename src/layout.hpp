@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "style/css.hpp"
+#include "text/markup.hpp"
 
 // The bar's widget tree and Waybar's box model: a widget's outer width is margin + border +
 // padding + content, where content is at least min-width. The three sections sit left,
@@ -21,7 +22,8 @@ struct Widget {
   std::string element;  // window, box, label, button
   std::string id;
   std::vector<std::string> classes;
-  std::string text;
+  std::string text;                 // a label's visible text
+  std::vector<markup::Run> runs;    // and its styled runs; empty runs with text: one plain run
   std::vector<Widget> children;
   bool hidden = false;  // a label with empty text, a box whose children are all hidden
   std::optional<std::size_t> module;  // the module this widget draws, for clicks
