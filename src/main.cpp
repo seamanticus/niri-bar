@@ -35,6 +35,7 @@
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
 #include "sys/power.hpp"
+#include "sys/system_io.hpp"
 #include "sys/uevent.hpp"
 #include "paint.hpp"
 #include "process.hpp"
@@ -239,6 +240,17 @@ int main(int argc, char** argv) {
       (void)sys::refresh(*b, now);
     }
     if (auto* b = std::get_if<modules::Backlight>(&m)) (void)sys::refresh(*b, now);
+    if (auto* c = std::get_if<modules::Cpu>(&m)) {
+      (void)sys::refresh(*c, now);
+      c->next_read = now + 1;  // a second reading one second on gives the first usage
+    }
+    if (auto* x = std::get_if<modules::Memory>(&m)) (void)sys::refresh(*x, now);
+    if (auto* t = std::get_if<modules::Thermometer>(&m)) {
+      sys::locate(*t);
+      if (!t->path) std::println(stderr, "{}: no temperature source matches the config", t->name.id);
+      (void)sys::refresh(*t, now);
+      if (t->path && !t->reading) std::println(stderr, "{}: cannot read {}", t->name.id, *t->path);
+    }
     if ((std::holds_alternative<modules::Battery>(m) || std::holds_alternative<modules::Backlight>(m)) && !uevents) {
       uevents = sys::uevent_socket();
       if (!uevents) std::println(stderr, "cannot listen for kernel uevents: battery and backlight update on their interval only");
@@ -300,6 +312,9 @@ int main(int argc, char** argv) {
       if (const auto* c = std::get_if<modules::Clock>(&m)) due = std::min(due, c->seconds ? now + 1 : (now / 60 + 1) * 60);
       if (const auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous()) due = std::min(due, c->next_run);
       if (const auto* b = std::get_if<modules::Battery>(&m)) due = std::min(due, b->next_read);
+      if (const auto* x = std::get_if<modules::Cpu>(&m)) due = std::min(due, x->next_read);
+      if (const auto* x = std::get_if<modules::Memory>(&m)) due = std::min(due, x->next_read);
+      if (const auto* x = std::get_if<modules::Thermometer>(&m)) due = std::min(due, x->next_read);
       if (const auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read) due = std::min(due, b->next_read);
     }
     const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
@@ -408,6 +423,9 @@ int main(int argc, char** argv) {
           if (c->text != before) stale = true;
         }
         if (auto* b = std::get_if<modules::Battery>(&m); b && b->next_read <= now && sys::refresh(*b, now)) stale = true;
+        if (auto* x = std::get_if<modules::Cpu>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
+        if (auto* x = std::get_if<modules::Memory>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
+        if (auto* x = std::get_if<modules::Thermometer>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read && b->next_read <= now && sys::refresh(*b, now))
           stale = true;
         if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {

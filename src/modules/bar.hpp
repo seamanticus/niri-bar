@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <ctime>
 #include <expected>
+#include <initializer_list>
+#include <span>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +24,7 @@
 #include "wl/client.hpp"
 #include "modules/niri.hpp"
 #include "modules/power.hpp"
+#include "modules/system.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
 
@@ -112,7 +115,34 @@ struct Backlight {
   std::time_t next_read = 0;
 };
 
-using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language, Battery, Backlight>;
+struct Cpu {
+  Name name;
+  CpuConfig cfg;
+  json::Value section;
+  std::vector<sys::CpuTimes> last;  // the previous /proc/stat reading
+  CpuReading reading;
+  std::time_t next_read = 0;
+};
+
+struct Memory {
+  Name name;
+  MemoryConfig cfg;
+  json::Value section;
+  sys::Meminfo info;
+  std::time_t next_read = 0;
+};
+
+struct Thermometer {
+  Name name;
+  TemperatureConfig cfg;
+  json::Value section;
+  std::optional<std::string> path;  // resolved at startup
+  std::optional<sys::Temperature> reading;
+  std::time_t next_read = 0;
+};
+
+using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language, Battery, Backlight, Cpu, Memory,
+                            Thermometer>;
 
 struct Bar {
   config::Bar settings;
@@ -165,33 +195,45 @@ template <class T>
 // The template, with every field checked against what the module can fill in.
 [[nodiscard]] constexpr std::expected<format::Template, config::Diagnostic> templ(
     const config::Config& c, std::string_view key, const std::optional<std::string>& format, std::string_view fallback,
-    std::initializer_list<std::string_view> fields, bool time) {
+    std::span<const std::string_view> fields, bool time, bool (*also)(std::string_view) = nullptr) {
   auto t = format::Template::parse(format.value_or(std::string{fallback}));
   if (!t) return std::unexpected{error_at(c, key, "format: " + t.error())};
   for (const auto& p : t->pieces()) {
     const auto* f = std::get_if<format::Field>(&p);
     if (!f) continue;
     if (f->time && time) continue;
-    if (f->time || std::ranges::find(fields, f->name) == fields.end())
+    if (f->time || (std::ranges::find(fields, f->name) == fields.end() && !(also && also(f->name))))
       return std::unexpected{error_at(c, key, "format: {" + (f->time ? ":" + *f->time : f->name) + "} is not available here")};
   }
   return std::move(*t);
 }
 
+[[nodiscard]] constexpr std::expected<format::Template, config::Diagnostic> templ(
+    const config::Config& c, std::string_view key, const std::optional<std::string>& format, std::string_view fallback,
+    std::initializer_list<std::string_view> fields, bool time) {
+  return templ(c, key, format, fallback, std::span{fields.begin(), fields.size()}, time);
+}
+
 // Every string format and format-<x> of a section must parse and use only the given fields,
 // so a typo in format-charging fails at startup, not when the battery starts charging.
 [[nodiscard]] constexpr std::optional<config::Diagnostic> check_formats(const config::Config& c, std::string_view key,
-                                                                     std::initializer_list<std::string_view> fields) {
+                                                                     std::span<const std::string_view> fields,
+                                                                     bool (*also)(std::string_view) = nullptr) {
   const json::Value* v = c.section(key);
   if (!v || !v->object()) return std::nullopt;
   for (const auto& m : *v->object()) {
     if (!(m.key == "format" || m.key.starts_with("format-")) || m.key == "format-icons" || m.key == "format-time" ||
         !m.value.string())
       continue;
-    auto t = templ(c, key, *m.value.string(), "", fields, false);
+    auto t = templ(c, key, *m.value.string(), "", fields, false, also);
     if (!t) return config::Diagnostic{m.value.line, m.value.column, m.key + ": " + t.error().message};
   }
   return std::nullopt;
+}
+
+[[nodiscard]] constexpr std::optional<config::Diagnostic> check_formats(const config::Config& c, std::string_view key,
+                                                                     std::initializer_list<std::string_view> fields) {
+  return check_formats(c, key, std::span{fields.begin(), fields.size()});
 }
 
 }  // namespace detail
@@ -254,6 +296,44 @@ template <class T>
       b.name = name, b.cfg = std::move(*cfg);
       if (const auto* v = c.section(key)) b.section = *v;
       bar.modules.push_back(std::move(b));
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "cpu" || name.kind == "memory" || name.kind == "temperature") {
+      const auto interval_ok = [&](const std::optional<std::int32_t>& i) -> std::optional<config::Diagnostic> {
+        if (i && *i <= 0) return detail::error_at(c, key, "interval: expected 1 or more seconds");
+        return std::nullopt;
+      };
+      const json::Value* raw = c.section(key);
+      if (name.kind == "cpu") {
+        auto cfg = detail::section_with_state_formats<CpuConfig>(c, key, warnings);
+        if (!cfg) return std::unexpected{cfg.error()};
+        if (auto e = detail::check_formats(c, key, cpu_fields, is_core_field)) return std::unexpected{*e};
+        if (auto e = interval_ok(cfg->interval)) return std::unexpected{*e};
+        Cpu m;
+        m.name = name, m.cfg = std::move(*cfg);
+        if (raw) m.section = *raw;
+        bar.modules.push_back(std::move(m));
+      } else if (name.kind == "memory") {
+        auto cfg = detail::section_with_state_formats<MemoryConfig>(c, key, warnings);
+        if (!cfg) return std::unexpected{cfg.error()};
+        if (auto e = detail::check_formats(c, key, memory_fields)) return std::unexpected{*e};
+        if (auto e = interval_ok(cfg->interval)) return std::unexpected{*e};
+        if (cfg->unit && !sys::unit_named(*cfg->unit))
+          return std::unexpected{detail::error_at(c, key, "unit: expected B, kB, kiB, MB, MiB, GB, GiB, TB or TiB")};
+        Memory m;
+        m.name = name, m.cfg = std::move(*cfg);
+        if (raw) m.section = *raw;
+        bar.modules.push_back(std::move(m));
+      } else {
+        auto cfg = detail::section_with_state_formats<TemperatureConfig>(c, key, warnings);
+        if (!cfg) return std::unexpected{cfg.error()};
+        if (auto e = detail::check_formats(c, key, temperature_fields)) return std::unexpected{*e};
+        if (auto e = interval_ok(cfg->interval)) return std::unexpected{*e};
+        Thermometer m;
+        m.name = name, m.cfg = std::move(*cfg);
+        if (raw) m.section = *raw;
+        bar.modules.push_back(std::move(m));
+      }
       return bar.modules.size() - 1;
     }
     if (name.kind == "clock") {
@@ -481,6 +561,21 @@ struct Response {
               w.classes.push_back(status_class(m.info.status));
               if (!m.state.empty()) w.classes.push_back(m.state), window_classes.push_back("battery-" + m.state);
             }
+          } else if constexpr (std::is_same_v<T, Cpu>) {
+            w.element = "label";
+            w.text = fit(m.last.empty() ? std::string{} : cpu_text(m.reading, m.cfg, m.section), m.cfg);
+            if (!m.reading.usage.empty())
+              if (auto st = state_of(m.cfg.states, m.reading.usage[0], false); !st.empty()) w.classes.push_back(std::move(st));
+          } else if constexpr (std::is_same_v<T, Memory>) {
+            w.element = "label";
+            w.text = fit(memory_text(m.info, m.cfg, m.section), m.cfg);
+            if (auto st = state_of(m.cfg.states, sys::used_percent(m.info.total, m.info.available), false); !st.empty())
+              w.classes.push_back(std::move(st));
+          } else if constexpr (std::is_same_v<T, Thermometer>) {
+            w.element = "label";
+            w.text = fit(m.reading ? temperature_text(*m.reading, m.cfg, m.section) : std::string{}, m.cfg);
+            if (m.reading)
+              if (const auto st = temperature_state(m.reading->c, m.cfg); !st.empty()) w.classes.emplace_back(st);
           } else if constexpr (std::is_same_v<T, Backlight>) {
             w.element = "label";
             w.text = fit(backlight_text(m), m.cfg);
