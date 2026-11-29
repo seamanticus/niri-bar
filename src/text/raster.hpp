@@ -167,25 +167,28 @@ constexpr void quad(Accumulator& acc, Vec p0, Vec c, Vec p2) {
     if (all_off) start = n - 1;
 
     detail::Vec pen = origin;
-    std::optional<detail::Vec> ctrl;
+    // A flag beside an always-initialised value: std::optional here trips GCC 16's -Wmaybe-uninitialized at -O2.
+    detail::Vec ctrl{0, 0};
+    bool has_ctrl = false;
     for (std::size_t k = 1; k < n + (all_off ? 1u : 0u); ++k) {
       const Point p = at(start + k);
       const detail::Vec v = to_px(p);
       if (p.on) {
-        if (ctrl) detail::quad(acc, pen, *ctrl, v);
+        if (has_ctrl) detail::quad(acc, pen, ctrl, v);
         else acc.line(pen, v);
         pen = v;
-        ctrl.reset();
-      } else if (ctrl) {
-        const detail::Vec m = mid(*ctrl, v);
-        detail::quad(acc, pen, *ctrl, m);
+        has_ctrl = false;
+      } else if (has_ctrl) {
+        const detail::Vec m = mid(ctrl, v);
+        detail::quad(acc, pen, ctrl, m);
         pen = m;
         ctrl = v;
       } else {
         ctrl = v;
+        has_ctrl = true;
       }
     }
-    if (ctrl) detail::quad(acc, pen, *ctrl, origin);
+    if (has_ctrl) detail::quad(acc, pen, ctrl, origin);
     else acc.line(pen, origin);
     first = last + 1;
   }
