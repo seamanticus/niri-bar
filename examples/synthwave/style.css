@@ -1,0 +1,59 @@
+/* SYNTHWAVE - a sunset gradient under chrome pills with neon rims. */
+
+@define-color pink   #ff71ce;
+@define-color cyan   #01cdfe;
+@define-color mint   #05ffa1;
+@define-color violet #b967ff;
+@define-color night  #0d0221;
+
+* {
+	font-family: 'JetBrainsMono Nerd Font Propo';
+	font-size: 15px;
+}
+
+window#niri-bar {
+	background-image: linear-gradient(to right, #2b0f54, #0d0221);
+	border-bottom: 2px solid @pink;
+	color: #fffb96;
+}
+
+#workspaces, #window, #clock, #pulseaudio, #network, #hardware, #backlight, #battery {
+	margin: 4px 0px;
+	padding: 0px 12px;
+	border-radius: 12px;
+	background-image: linear-gradient(rgba(255, 113, 206, 0.22), rgba(13, 2, 33, 0.9));
+	border: 1px solid @violet;
+}
+
+#workspaces { padding: 0px 4px; }
+#workspaces button        { padding: 0px 6px; color: @violet; }
+#workspaces button.focused { color: @cyan; }
+#workspaces button.urgent  { color: @pink; }
+#workspaces button:hover   { color: @mint; }
+
+#window { color: @cyan; font-weight: 300; }
+
+#clock {
+	font-size: 18px;
+	font-weight: 800;
+	border: 2px solid @cyan;
+	padding: 0px 18px;
+}
+
+#hardware { padding: 0px 4px; }
+#cpu, #temperature { padding: 0px 8px; }
+#cpu.hot, #temperature.critical { color: @pink; }
+
+#pulseaudio.muted { color: @violet; border-color: @violet; }
+#network.disconnected { color: @pink; border-color: @pink; }
+
+#battery.charging { color: @mint; border-color: @mint; }
+#battery.warning:not(.charging)  { color: #fffb96; border-color: #fffb96; }
+#battery.critical:not(.charging) { color: @pink; border-color: @pink; background-color: rgba(255, 113, 206, 0.25); }
+
+tooltip {
+	background-image: linear-gradient(@night, #2b0f54);
+	border: 2px solid @pink;
+	border-radius: 10px;
+}
+tooltip label { color: #fffb96; padding: 6px; }

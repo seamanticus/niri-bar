@@ -1,0 +1,49 @@
+/* TERMINAL - P1 phosphor: one green, three brightnesses, a scanline rule on top. */
+
+@define-color bright #33ff66;
+@define-color normal #1fcc4c;
+@define-color dim    #3a7d3a;
+@define-color amber  #ffb000;
+@define-color crt    #050a05;
+
+* {
+	font-family: 'JetBrainsMono Nerd Font Propo', 'Liberation Mono';
+	font-size: 13px;
+	font-weight: 400;
+}
+
+window#niri-bar {
+	background-color: @crt;
+	color: @normal;
+	border-top: 1px solid @dim;
+}
+
+#custom-prompt { padding: 0px 8px 0px 10px; color: @bright; font-weight: 700; }
+
+#workspaces button        { padding: 0px 4px; color: @dim; }
+#workspaces button.focused { color: @crt; background-color: @bright; }
+#workspaces button.urgent  { color: @crt; background-color: @amber; }
+#workspaces button:hover   { color: @bright; }
+
+#window { padding: 0px 10px; color: @normal; }
+
+#custom-load, #cpu, #memory, #temperature, #network, #pulseaudio, #backlight, #language, #battery {
+	padding: 0px 4px;
+	color: @dim;
+}
+
+#clock { padding: 0px 10px 0px 6px; color: @bright; }
+
+#cpu.busy, #memory.full, #battery.warning:not(.charging) { color: @amber; }
+#temperature.critical, #battery.critical:not(.charging), #network.disconnected {
+	color: @crt;
+	background-color: @amber;
+}
+#pulseaudio.muted { color: @dim; }
+
+tooltip {
+	background-color: @crt;
+	border: 1px solid @normal;
+	border-radius: 0px;
+}
+tooltip label { color: @bright; padding: 4px 6px; }

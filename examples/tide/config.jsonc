@@ -1,0 +1,77 @@
+// TIDE - the sea at night. Built around a moon-and-tide script: the bar is the shoreline,
+// modules are buoys, and the moon sits at the centre where the clock would be.
+//
+// custom/moon expects a script that prints one JSON line per change, e.g.
+//   {"text": "\ud83c\udf14 \u25b2 14:32", "tooltip": "Waxing gibbous\nNext tide: High 14:32 (1.9 m)"}
+// such as configs/scripts/moonphase in the niri-bar author's setup. Point "exec" at yours.
+{
+    "layer"          : "top",
+    "position"       : "top",
+    "height"         : 30,
+    "spacing"        : 4,
+
+    "modules-left"   : ["niri/workspaces", "niri/window"],
+    "modules-center" : ["custom/moon"],
+    "modules-right"  : ["network", "pulseaudio", "backlight", "group/hardware", "battery", "clock"],
+
+    "niri/workspaces": {
+        "format"       : "{icon}",
+        "format-icons" : { "focused": "\u25cf", "urgent": "\u2691", "empty": "\u00b7", "default": "\u25cb" }
+    },
+
+    "niri/window": { "format": "{title}", "max-length": 56 },
+
+    "custom/moon": {
+        "exec"        : "$HOME/.config/niri-bar/scripts/moonphase",
+        "return-type" : "json",
+        "format"      : "{}",
+        "on-click"    : "$HOME/.config/niri-bar/scripts/moonphase --panel"
+    },
+
+    "network": {
+        "interval"            : 5,
+        "format-wifi"         : "\u2248 {essid}",
+        "format-ethernet"     : "\u2248 wired",
+        "format-disconnected" : "\u2248 adrift",
+        "tooltip-format-wifi" : "{essid}  {signalStrength}%\n\u2193 {bandwidthDownBytes}  \u2191 {bandwidthUpBytes}"
+    },
+
+    "pulseaudio": {
+        "format"       : "\u266a {volume}",
+        "format-muted" : "\u266a \u2014",
+        "scroll-step"  : 5,
+        "max-volume"   : 150
+    },
+
+    "backlight": { "format": "\u263c {percent}" },
+
+    "group/hardware": { "orientation": "inherit", "modules": ["cpu", "memory", "temperature"] },
+    "cpu":         { "interval": 5, "format": "{usage}%" },
+    "memory":      { "interval": 5, "format": "{used:.1f}G" },
+    "temperature": { "interval": 5, "format": "{temperatureC}\u00b0", "critical-threshold": 88 },
+
+    "battery": {
+        "format"          : "{icon} {capacity}",
+        "format-charging" : "\u21e1 {capacity}",
+        "format-icons"    : ["\u25d4", "\u25d1", "\u25d5", "\u25cf"],
+        "states"          : { "warning": 30, "critical": 15 },
+        "events"          : { "on-discharging-critical": "notify-send -u critical 'Low tide' 'Battery below 15%'" },
+        "tooltip-format"  : "{timeTo}"
+    },
+
+    "clock": {
+        "format"         : "{:%H:%M}",
+        "tooltip-format" : "<span font='JetBrainsMono Nerd Font Propo'>{calendar}</span>",
+        "calendar": {
+            "mode"      : "month",
+            "weeks-pos" : "left",
+            "format"    : {
+                "months"   : "<span color='#9ecbff'><b>{}</b></span>",
+                "weekdays" : "<span color='#5c7fa3'>{}</span>",
+                "weeks"    : "<span color='#3d5a80'>{}</span>",
+                "today"    : "<span color='#0a1628' background='#e8d48b'><b>{}</b></span>"
+            }
+        },
+        "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down", "on-click-right": "mode" }
+    }
+}

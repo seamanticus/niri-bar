@@ -1,0 +1,62 @@
+/* BRUTALIST - every module a slab, every edge a 3px line. */
+
+@define-color ink   #000000;
+@define-color paper #f2f2f2;
+@define-color alarm #ff2a00;
+@define-color hazard #ffe600;
+
+* {
+	font-family: 'JetBrainsMono Nerd Font Propo';
+	font-size: 14px;
+	font-weight: 800;
+}
+
+window#niri-bar {
+	background-color: @paper;
+	color: @ink;
+	border-bottom: 4px solid @ink;
+}
+
+#workspaces button {
+	padding: 0px 11px;
+	color: @ink;
+	background-color: @paper;
+	border-right: 3px solid @ink;
+}
+#workspaces button.focused { background-color: @ink; color: @paper; }
+#workspaces button.urgent  { background-color: @alarm; }
+#workspaces button:hover   { background-color: @hazard; color: @ink; }
+
+#window {
+	padding: 0px 16px;
+	font-weight: 400;
+}
+
+#clock {
+	padding: 0px 22px;
+	background-color: @ink;
+	color: @hazard;
+	font-size: 17px;
+}
+
+#custom-uptime, #network, #pulseaudio, #backlight, #cpu, #memory, #temperature, #language, #battery {
+	padding: 0px 10px;
+	border-left: 3px solid @ink;
+}
+
+#network.disconnected,
+#temperature.critical,
+#battery.critical:not(.charging) { background-color: @alarm; }
+#battery.warning:not(.charging)  { background-color: @hazard; }
+#pulseaudio.muted                { background-color: @ink; color: @paper; }
+
+tooltip {
+	background-color: @ink;
+	border: 3px solid @hazard;
+	border-radius: 0px;
+}
+tooltip label {
+	color: @paper;
+	font-weight: 400;
+	padding: 4px;
+}

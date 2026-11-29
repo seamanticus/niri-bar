@@ -1,0 +1,55 @@
+/* TIDE - deep water fading to the shallows, moonlight on the centre buoy. */
+
+@define-color abyss   #0a1628;
+@define-color deep    #13294b;
+@define-color shallow #3d5a80;
+@define-color foam    #c9e4ff;
+@define-color moon    #e8d48b;
+@define-color coral   #ff7f6b;
+
+* {
+	font-family: 'Atkinson Hyperlegible', 'JetBrainsMono Nerd Font Propo';
+	font-size: 15px;
+}
+
+window#niri-bar {
+	background-image: linear-gradient(@deep, @abyss);
+	color: @foam;
+	border-bottom: 1px solid @shallow;
+}
+
+#workspaces button        { padding: 0px 6px; color: @shallow; }
+#workspaces button.focused { color: @foam; }
+#workspaces button.urgent  { color: @coral; }
+#workspaces button:hover   { color: @moon; }
+
+#window { padding: 0px 10px; color: #9ecbff; }
+
+#custom-moon {
+	margin: 3px 0px;
+	padding: 0px 18px;
+	border-radius: 14px;
+	color: @moon;
+	background-image: linear-gradient(rgba(232, 212, 139, 0.18), rgba(232, 212, 139, 0.04));
+	border: 1px solid rgba(232, 212, 139, 0.45);
+}
+
+#network, #pulseaudio, #backlight, #hardware, #battery, #clock {
+	margin: 4px 0px;
+	padding: 0px 10px;
+	border-radius: 10px;
+	background-color: rgba(61, 90, 128, 0.35);
+}
+#cpu, #memory, #temperature { padding: 0px 5px; }
+#clock { margin-right: 6px; color: @moon; font-weight: 700; }
+
+#network.disconnected, #temperature.critical, #battery.critical:not(.charging) { color: @coral; }
+#battery.charging { color: @moon; }
+#pulseaudio.muted { color: @shallow; }
+
+tooltip {
+	background-image: linear-gradient(@deep, @abyss);
+	border: 1px solid @shallow;
+	border-radius: 10px;
+}
+tooltip label { color: @foam; padding: 8px; }

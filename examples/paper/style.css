@@ -1,0 +1,62 @@
+/* PAPER - cream stock, iron-gall ink, hairline rules, a single vermilion mark. */
+
+@define-color stock  #f4efe3;
+@define-color ink    #2a2520;
+@define-color faded  #8a7f6a;
+@define-color rule   #cfc5ad;
+@define-color red    #b3261e;
+
+* {
+	font-family: 'Kreon', 'Liberation Serif';
+	font-size: 16px;
+	font-weight: 300;
+}
+
+window#niri-bar {
+	background-color: @stock;
+	color: @ink;
+	border-bottom: 1px solid @rule;
+}
+
+#date {
+	padding: 0px 18px;
+	color: @ink;
+	font-weight: 500;
+}
+
+#workspaces { margin: 0px 6px; }
+#workspaces button        { padding: 0px 7px; color: @faded; }
+#workspaces button.focused { color: @red; font-weight: 700; }
+#workspaces button.urgent  { color: @ink; background-color: @rule; }
+#workspaces button:hover   { color: @ink; }
+
+#window { color: @faded; }
+
+#network, #pulseaudio, #backlight, #memory, #temperature, #battery {
+	padding: 0px 12px;
+	border-left: 1px solid @rule;
+	color: @faded;
+}
+
+#clock {
+	padding: 0px 18px;
+	border-left: 1px solid @rule;
+	font-size: 18px;
+	color: @ink;
+}
+
+#temperature.critical,
+#battery.critical:not(.charging),
+#network.disconnected { color: @red; font-weight: 700; }
+#battery.charging { color: @ink; }
+
+tooltip {
+	background-color: #fbf8f1;
+	border: 1px solid @rule;
+	border-radius: 2px;
+}
+tooltip label {
+	color: @ink;
+	font-family: 'Kreon', 'Liberation Serif';
+	padding: 8px;
+}

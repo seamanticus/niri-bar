@@ -1,0 +1,61 @@
+// TERMINAL - a phosphor CRT running a status daemon. Green on black, [brackets], prompts.
+{
+    "layer"          : "top",
+    "position"       : "bottom",
+    "height"         : 24,
+    "spacing"        : 0,
+
+    "modules-left"   : ["custom/prompt", "niri/workspaces", "niri/window"],
+    "modules-right"  : ["custom/load", "cpu", "memory", "temperature", "network", "pulseaudio", "backlight", "niri/language", "battery", "clock"],
+
+    "custom/prompt": {
+        "exec"     : "printf '%s@%s' \"$USER\" \"$(cat /etc/hostname)\"",
+        "interval" : 3600,
+        "format"   : "{}:~$",
+        "tooltip"  : false
+    },
+
+    "niri/workspaces": { "format": "{index}" },
+
+    "niri/window": {
+        "format"     : "{app_id} <span color='#3a7d3a'>--</span> {title}",
+        "max-length" : 64
+    },
+
+    "custom/load": {
+        "exec"           : "cut -d' ' -f1-3 /proc/loadavg",
+        "interval"       : 10,
+        "format"         : "[load {}]",
+        "tooltip-format" : "1, 5 and 15 minute load averages"
+    },
+
+    "cpu":         { "interval": 2, "format": "[cpu {usage:>3}%]", "states": { "busy": 75 } },
+    "memory":      { "interval": 5, "format": "[mem {percentage:>3}%]", "states": { "full": 85 } },
+    "temperature": { "interval": 5, "format": "[{temperatureC:>3}C]", "critical-threshold": 85 },
+
+    "network": {
+        "interval"            : 5,
+        "format-wifi"         : "[{ifname} {signalStrength}% \u2193{bandwidthDownBytes:>9}]",
+        "format-ethernet"     : "[{ifname} \u2193{bandwidthDownBytes:>9}]",
+        "format-disconnected" : "[net down]",
+        "tooltip-format"      : "{ifname} {ipaddr}/{cidr} gw {gwaddr}"
+    },
+
+    "pulseaudio":    { "format": "[vol {volume:>3}%]", "format-muted": "[vol mute]", "scroll-step": 1 },
+    "backlight":     { "format": "[lum {percent:>3}%]" },
+    "niri/language": { "format": "[{short}]" },
+
+    "battery": {
+        "format"          : "[bat {capacity:>3}%]",
+        "format-charging" : "[bat {capacity:>3}%+]",
+        "format-plugged"  : "[bat {capacity:>3}%=]",
+        "states"          : { "warning": 30, "critical": 15 },
+        "tooltip-format"  : "{timeTo}, {power} W"
+    },
+
+    "clock": {
+        "format"         : "[{:%Y-%m-%d %H:%M:%S}]",
+        "tooltip-format" : "<tt>{calendar}</tt>",
+        "calendar"       : { "mode": "month", "format": { "today": "<span background='#33ff66' color='#000000'>{}</span>" } }
+    }
+}

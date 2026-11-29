@@ -1,0 +1,68 @@
+// PAPER - a printed almanac. Cream stock, ink, one red accent, serif type, generous margins.
+{
+    "layer"          : "top",
+    "position"       : "top",
+    "height"         : 34,
+    "spacing"        : 0,
+
+    "modules-left"   : ["clock#date", "niri/workspaces"],
+    "modules-center" : ["niri/window"],
+    "modules-right"  : ["network", "pulseaudio", "backlight", "memory", "temperature", "battery", "clock"],
+
+    "clock#date": {
+        "format"         : "<i>{:%A}</i>  {:%e %B}",
+        "tooltip-format" : "{calendar}",
+        "calendar": {
+            "mode"              : "month",
+            "weeks-pos"         : "right",
+            "first-day-of-week" : 1,
+            "format": {
+                "months"   : "<span size='large'><i>{}</i></span>",
+                "weekdays" : "<span color='#8a7f6a'><small>{}</small></span>",
+                "weeks"    : "<span color='#b5a98f'><small>{}</small></span>",
+                "today"    : "<span color='#b3261e'><b><u>{}</u></b></span>"
+            }
+        },
+        "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+    },
+
+    "niri/workspaces": {
+        "format"       : "{icon}",
+        "format-icons" : { "1": "i", "2": "ii", "3": "iii", "4": "iv", "5": "v", "6": "vi", "7": "vii", "8": "viii", "9": "ix", "default": "\u00b7" }
+    },
+
+    "niri/window": {
+        "format"     : "<i>{title}</i>",
+        "max-length" : 80
+    },
+
+    "network": {
+        "interval"            : 10,
+        "format-wifi"         : "{essid}",
+        "format-ethernet"     : "wired",
+        "format-disconnected" : "<s>network</s>",
+        "tooltip-format"      : "{ifname}, {ipaddr}"
+    },
+
+    "pulseaudio": {
+        "format"       : "vol. {volume}",
+        "format-muted" : "<s>vol.</s>",
+        "scroll-step"  : 5
+    },
+
+    "backlight":   { "format": "lum. {percent}" },
+    "memory":      { "interval": 10, "format": "mem. {used:.1f} G" },
+    "temperature": { "interval": 10, "format": "{temperatureC}\u00b0", "critical-threshold": 90 },
+
+    "battery": {
+        "format"          : "{capacity}%",
+        "format-charging" : "{capacity}% <small>charging</small>",
+        "states"          : { "warning": 25, "critical": 10 },
+        "tooltip-format"  : "{timeTo}\nhealth {health}%, {cycles} cycles"
+    },
+
+    "clock": {
+        "format"  : "<b>{:%H:%M}</b>",
+        "tooltip" : false
+    }
+}

@@ -1,0 +1,70 @@
+// AURORA - floating glass over the wallpaper. Transparent bar, frosted pills, polar greens.
+{
+    "layer"          : "top",
+    "position"       : "top",
+    "height"         : 38,
+    "spacing"        : 8,
+    "exclusive"      : true,
+
+    "modules-left"   : ["niri/workspaces", "niri/window"],
+    "modules-center" : ["clock"],
+    "modules-right"  : ["group/media", "group/system", "group/power"],
+
+    "niri/workspaces": {
+        "format"       : "{icon}",
+        "format-icons" : { "focused": "\u25c9", "urgent": "\u25c8", "default": "\u25cb" }
+    },
+
+    "niri/window": {
+        "format"           : "{title}",
+        "max-length"       : 48,
+        "separate-outputs" : true
+    },
+
+    "clock": {
+        "format"         : "{:%a %d  \u2022  %H:%M}",
+        "tooltip-format" : "<span size='11pt'>{calendar}</span>",
+        "calendar": {
+            "mode"   : "month",
+            "format" : {
+                "months"   : "<span color='#a3f7bf'><b>{}</b></span>",
+                "weekdays" : "<span color='#7fdbda'>{}</span>",
+                "days"     : "<span color='#e0f2f1'>{}</span>",
+                "today"    : "<span color='#0b1d26' background='#a3f7bf'><b>{}</b></span>"
+            }
+        },
+        "actions": { "on-click-right": "mode", "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+    },
+
+    "group/media":  { "orientation": "inherit", "modules": ["pulseaudio", "backlight"] },
+    "group/system": { "orientation": "inherit", "modules": ["network", "cpu", "memory", "temperature"] },
+    "group/power":  { "orientation": "inherit", "modules": ["niri/language", "battery"] },
+
+    "pulseaudio": {
+        "format"       : "{icon}  {volume}",
+        "format-muted" : "\uf6a9",
+        "format-icons" : { "default": ["\uf026", "\uf027", "\uf028"] },
+        "on-click"     : "pavucontrol"
+    },
+    "backlight": { "format": "\uf185  {percent}" },
+
+    "network": {
+        "interval"            : 5,
+        "format-wifi"         : "\uf1eb",
+        "format-ethernet"     : "\uf6ff",
+        "format-disconnected" : "\uf127",
+        "tooltip-format-wifi" : "{essid} \u2022 {signalStrength}%\n\u2193 {bandwidthDownBytes}  \u2191 {bandwidthUpBytes}"
+    },
+    "cpu":         { "interval": 3, "format": "\uf2db  {usage}" },
+    "memory":      { "interval": 5, "format": "\uf538  {percentage}" },
+    "temperature": { "interval": 5, "format": "{temperatureC}\u00b0", "critical-threshold": 85 },
+
+    "niri/language": { "format": "{short}" },
+    "battery": {
+        "format"          : "{icon}  {capacity}",
+        "format-charging" : "\uf0e7  {capacity}",
+        "format-icons"    : ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+        "states"          : { "warning": 30, "critical": 15 },
+        "tooltip-format"  : "{timeTo}"
+    }
+}

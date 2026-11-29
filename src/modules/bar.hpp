@@ -190,11 +190,10 @@ struct Bar {
 namespace detail {
 
 template <class T>
-[[nodiscard]] std::expected<T, config::Diagnostic> section(const config::Config& c, std::string_view key,
-                                                            std::vector<config::Diagnostic>& warnings) {
-  static const json::Value empty{json::Value::Object{}};
+[[nodiscard]] constexpr std::expected<T, config::Diagnostic> section(const config::Config& c, std::string_view key,
+                                                               std::vector<config::Diagnostic>& warnings) {
   const json::Value* v = c.section(key);
-  return config::read<T>(v ? *v : empty, key, warnings);
+  return config::read<T>(v ? *v : json::Value{json::Value::Object{}}, key, warnings);
 }
 
 // Like section(), for modules whose formats are keyed by state: format-<x> and

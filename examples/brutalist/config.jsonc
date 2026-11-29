@@ -1,0 +1,74 @@
+// BRUTALIST - raw concrete. Black slabs, white paper, safety yellow, no curves anywhere.
+{
+    "layer"          : "top",
+    "position"       : "top",
+    "height"         : 30,
+    "spacing"        : 0,
+
+    "modules-left"   : ["niri/workspaces", "niri/window"],
+    "modules-center" : ["clock"],
+    "modules-right"  : ["custom/uptime", "network", "pulseaudio", "backlight", "group/hardware", "niri/language", "battery"],
+
+    "niri/workspaces": {
+        "format"   : "{index}",
+        "on-click" : "activate"
+    },
+
+    "niri/window": {
+        "format"           : "<span text_transform='uppercase'>{app_id}</span>  /  {title}",
+        "max-length"       : 70,
+        "separate-outputs" : true
+    },
+
+    "clock": {
+        "format"         : "{:%H:%M}",
+        "tooltip-format" : "{calendar}",
+        "calendar": {
+            "mode"   : "month",
+            "format" : {
+                "months"   : "<b>{}</b>",
+                "weekdays" : "<b>{}</b>",
+                "today"    : "<span background='#ffe600' color='#000000'><b>{}</b></span>"
+            }
+        },
+        "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+    },
+
+    "custom/uptime": {
+        "exec"     : "uptime -p | sed 's/^up //; s/ hours\\?/h/; s/ minutes\\?/m/; s/,//g'",
+        "interval" : 60,
+        "format"   : "UP {}"
+    },
+
+    "network": {
+        "interval"            : 5,
+        "format-wifi"         : "NET {signalStrength}%",
+        "format-ethernet"     : "ETH",
+        "format-linked"       : "ETH ?",
+        "format-disconnected" : "NO NET",
+        "tooltip-format"      : "{ifname}  {ipaddr}/{cidr}"
+    },
+
+    "pulseaudio": {
+        "format"       : "VOL {volume}",
+        "format-muted" : "MUTE",
+        "scroll-step"  : 5,
+        "on-click"     : "pavucontrol"
+    },
+
+    "backlight": { "format": "LUM {percent}" },
+
+    "group/hardware": { "orientation": "inherit", "modules": ["cpu", "memory", "temperature"] },
+    "cpu":         { "interval": 2, "format": "CPU {usage:>2}" },
+    "memory":      { "interval": 5, "format": "MEM {percentage:>2}" },
+    "temperature": { "interval": 5, "format": "{temperatureC}C", "critical-threshold": 85 },
+
+    "niri/language": { "format": "<span text_transform='uppercase'>{short}</span>" },
+
+    "battery": {
+        "format"          : "BAT {capacity}",
+        "format-charging" : "BAT {capacity}+",
+        "format-plugged"  : "BAT {capacity}=",
+        "states"          : { "warning": 30, "critical": 15 }
+    }
+}

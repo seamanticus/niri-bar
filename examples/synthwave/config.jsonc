@@ -1,0 +1,75 @@
+// SYNTHWAVE - 1986 never ended. Neon on midnight, a sunset across the bar, chrome pills.
+{
+    "layer"          : "top",
+    "position"       : "top",
+    "height"         : 32,
+    "spacing"        : 6,
+
+    "modules-left"   : ["niri/workspaces", "niri/window"],
+    "modules-center" : ["clock"],
+    "modules-right"  : ["pulseaudio", "network", "group/hardware", "backlight", "battery"],
+
+    "niri/workspaces": {
+        "format"       : "{icon}",
+        "format-icons" : {
+            "focused" : "\uf111",
+            "urgent"  : "\uf06a",
+            "empty"   : "\uf10c",
+            "default" : "\uf192"
+        }
+    },
+
+    "niri/window": {
+        "format"     : "<span color='#ff71ce'>\u25b6</span> <i>{title}</i>",
+        "max-length" : 60
+    },
+
+    "clock": {
+        "format"         : "<span color='#01cdfe'>{:%H}</span><span color='#ff71ce'>:</span><span color='#01cdfe'>{:%M}</span>",
+        "tooltip-format" : "<span font='JetBrainsMono Nerd Font Propo'>{calendar}</span>",
+        "calendar": {
+            "mode"          : "year",
+            "mode-mon-col"  : 3,
+            "weeks-pos"     : "left",
+            "format": {
+                "months"   : "<span color='#ff71ce'><b>{}</b></span>",
+                "weekdays" : "<span color='#b967ff'>{}</span>",
+                "weeks"    : "<span color='#05ffa1'>W{}</span>",
+                "days"     : "<span color='#fffb96'>{}</span>",
+                "today"    : "<span color='#000000' background='#01cdfe'><b>{}</b></span>"
+            }
+        },
+        "actions": { "on-click-right": "mode", "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+    },
+
+    "pulseaudio": {
+        "format"           : "{icon} {volume}",
+        "format-muted"     : "\uf6a9",
+        "format-bluetooth" : "\uf293 {volume}",
+        "format-icons"     : { "default": ["\uf026", "\uf027", "\uf028"], "headphone": "\uf025" },
+        "scroll-step"      : 2,
+        "on-click"         : "pavucontrol"
+    },
+
+    "network": {
+        "interval"            : 3,
+        "format-wifi"         : "\uf1eb <span color='#05ffa1'>{bandwidthDownBytes}</span>",
+        "format-ethernet"     : "\uf6ff <span color='#05ffa1'>{bandwidthDownBytes}</span>",
+        "format-disconnected" : "\uf127 offline",
+        "tooltip-format-wifi" : "{essid}  {signalStrength}%  {frequency} GHz\n{ipaddr}  via {gwaddr}"
+    },
+
+    "group/hardware": { "orientation": "inherit", "modules": ["cpu", "temperature"] },
+    "cpu":         { "interval": 2, "format": "\uf2db {usage}%", "states": { "hot": 80 } },
+    "temperature": { "interval": 5, "format": "{icon} {temperatureC}\u00b0", "format-icons": ["\uf2cb", "\uf2c9", "\uf2c7"], "critical-threshold": 85 },
+
+    "backlight": { "format": "{icon}", "format-icons": ["\uf186", "\uf185"], "tooltip-format": "{percent}%" },
+
+    "battery": {
+        "format"          : "{icon} {capacity}%",
+        "format-charging" : "\uf0e7 {capacity}%",
+        "format-icons"    : ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"],
+        "states"          : { "warning": 30, "critical": 15 },
+        "tooltip-format"  : "{timeTo}\n{power} W"
+    }
+}
