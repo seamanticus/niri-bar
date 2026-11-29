@@ -25,6 +25,7 @@ struct Widget {
   std::vector<Widget> children;
   bool hidden = false;  // a label with empty text, a box whose children are all hidden
   std::optional<std::size_t> module;  // the module this widget draws, for clicks
+  std::optional<std::uint64_t> workspace;  // a niri workspace button: the workspace a click focuses
 
   style::Style style;
   std::int32_t x = 0, width = 0;  // outer box, bar-relative logical pixels
@@ -110,15 +111,20 @@ constexpr void layout(Widget& root, std::int32_t bar_width, std::int32_t spacing
   place(center, cx, spacing);
 }
 
-// The innermost visible module under x (margins excluded, as GTK's event box is the border
-// box); nullopt over padding between modules or empty bar.
-[[nodiscard]] constexpr std::optional<std::size_t> hit(const Widget& w, std::int32_t x) {
-  if (w.hidden) return std::nullopt;
+// The innermost visible widget under x that belongs to a module (margins excluded, as GTK's
+// event box is the border box); nullptr over gaps between modules or empty bar.
+[[nodiscard]] constexpr const Widget* hit_widget(const Widget& w, std::int32_t x) {
+  if (w.hidden) return nullptr;
   if (w.element != "window" && (x < w.x + w.style.margin.left || x >= w.x + w.width - w.style.margin.right))
-    return std::nullopt;
+    return nullptr;
   for (const auto& c : w.children)
-    if (const auto m = hit(c, x)) return m;
-  return w.module;
+    if (const auto* hit = hit_widget(c, x)) return hit;
+  return w.module ? &w : nullptr;
+}
+
+[[nodiscard]] constexpr std::optional<std::size_t> hit(const Widget& w, std::int32_t x) {
+  const auto* h = hit_widget(w, x);
+  return h ? h->module : std::nullopt;
 }
 
 }  // namespace nbar::layout

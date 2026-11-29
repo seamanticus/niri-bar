@@ -20,6 +20,9 @@
 #include "modules/modules.hpp"
 #include "process.hpp"
 #include "wl/client.hpp"
+#include "modules/niri.hpp"
+#include "niri/state.hpp"
+#include "niri/xkb.hpp"
 
 // The modules of one bar: built from the config, updated by the main loop, and turned into
 // the widget tree the style and layout work on.
@@ -55,12 +58,42 @@ struct Group {
   std::vector<std::size_t> members;  // indices into Bar::modules
 };
 
-using Module = std::variant<Clock, Custom, Group>;
+struct Workspaces {
+  Name name;
+  WorkspacesConfig cfg;
+  format::Template fmt;
+};
+
+struct WindowTitle {
+  Name name;
+  WindowConfig cfg;
+  format::Template fmt;
+};
+
+struct Language {
+  Name name;
+  LanguageConfig cfg;
+  format::Template fmt;
+};
+
+using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language>;
 
 struct Bar {
   config::Bar settings;
   std::vector<Module> modules;
   std::vector<std::size_t> left, center, right;  // top-level members of each section
+  niri::State niri;                 // kept current from niri's event stream
+  std::vector<niri::Layout> xkb;    // the layout registry, read when niri/language is used
+
+  [[nodiscard]] bool uses_niri() const {
+    return std::ranges::any_of(modules, [](const Module& m) {
+      return std::holds_alternative<Workspaces>(m) || std::holds_alternative<WindowTitle>(m) ||
+             std::holds_alternative<Language>(m);
+    });
+  }
+  [[nodiscard]] bool uses_language() const {
+    return std::ranges::any_of(modules, [](const Module& m) { return std::holds_alternative<Language>(m); });
+  }
 };
 
 namespace detail {
@@ -100,9 +133,38 @@ template <class T>
 // with one warning each.
 [[nodiscard]] inline std::expected<Bar, config::Diagnostic> build(const config::Config& c,
                                                                   std::vector<config::Diagnostic>& warnings) {
-  Bar bar{c.bar, {}, {}, {}, {}};
+  Bar bar;
+  bar.settings = c.bar;
   const auto add = [&](auto& self, const std::string& key, int depth) -> std::expected<std::optional<std::size_t>, config::Diagnostic> {
     const Name name = split_name(key);
+    if (name.kind == "niri/workspaces") {
+      auto cfg = detail::section<WorkspacesConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (cfg->on_click && *cfg->on_click != "activate")
+        warnings.push_back(detail::error_at(c, key, "on-click: a workspace click focuses it; other commands are ignored"));
+      auto t = detail::templ(c, key, cfg->format, "{value}", {"", "value", "name", "index", "output", "icon"}, false);
+      if (!t) return std::unexpected{t.error()};
+      bar.modules.push_back(Workspaces{name, std::move(*cfg), std::move(*t)});
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "niri/window") {
+      auto cfg = detail::section<WindowConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (const auto* r = cfg->rewrite.object(); r && !r->empty())
+        warnings.push_back(detail::error_at(c, key, "rewrite: regex rules are not supported; titles are shown as they are"));
+      auto t = detail::templ(c, key, cfg->format, "{title}", {"", "title", "app_id", "col", "max_col"}, false);
+      if (!t) return std::unexpected{t.error()};
+      bar.modules.push_back(WindowTitle{name, std::move(*cfg), std::move(*t)});
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "niri/language") {
+      auto cfg = detail::section<LanguageConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      auto t = detail::templ(c, key, cfg->format, "{}", {"", "long", "short", "shortDescription", "variant"}, false);
+      if (!t) return std::unexpected{t.error()};
+      bar.modules.push_back(Language{name, std::move(*cfg), std::move(*t)});
+      return bar.modules.size() - 1;
+    }
     if (name.kind == "clock") {
       auto cfg = detail::section<ClockConfig>(c, key, warnings);
       if (!cfg) return std::unexpected{cfg.error()};
@@ -232,6 +294,8 @@ struct Response {
         using T = std::decay_t<decltype(m)>;
         if constexpr (std::is_same_v<T, Group>) {
           return {};
+        } else if constexpr (std::is_same_v<T, Workspaces>) {
+          return {};  // a button click focuses its workspace; see the widget's workspace
         } else {
           Response r{command_for(m.cfg, in), false};
           if constexpr (std::is_same_v<T, Custom>) r.rerun = r.command.has_value() && m.cfg.exec_on_event;
@@ -241,8 +305,11 @@ struct Response {
       bar.modules[i]);
 }
 
-// The widget tree: window#niri-bar.<position> > box#modules-{left,center,right} > modules.
-[[nodiscard]] inline layout::Widget tree(const Bar& bar) {
+// The widget tree for the bar on `output` (niri's name for it, e.g. "eDP-1"):
+// window#niri-bar.<position> > box#modules-{left,center,right} > modules. Workspace buttons
+// carry the workspace a click focuses; niri/window adds Waybar's empty / solo to the window.
+[[nodiscard]] inline layout::Widget tree(const Bar& bar, std::string_view output) {
+  std::vector<std::string> window_classes;
   const auto widget = [&](auto& self, std::size_t i) -> layout::Widget {
     return std::visit(
         [&](const auto& m) -> layout::Widget {
@@ -257,6 +324,26 @@ struct Response {
           } else if constexpr (std::is_same_v<T, Clock>) {
             w.element = "label";
             w.text = fit(m.text, m.cfg);
+          } else if constexpr (std::is_same_v<T, Workspaces>) {
+            w.element = "box";
+            for (auto& b : workspace_buttons(bar.niri, m.cfg, m.fmt, output)) {
+              layout::Widget label;
+              label.element = "label", label.text = std::move(b.text);
+              layout::Widget button;
+              button.element = "button", button.id = std::move(b.css_id), button.classes = std::move(b.classes);
+              button.module = i;
+              if (!m.cfg.disable_click) button.workspace = b.id;
+              button.children.push_back(std::move(label));
+              w.children.push_back(std::move(button));
+            }
+          } else if constexpr (std::is_same_v<T, WindowTitle>) {
+            auto v = window_view(bar.niri, m.cfg, m.fmt, output);
+            w.element = "label";
+            w.text = fit(std::move(v.text), m.cfg);
+            for (auto& cls : v.bar_classes) window_classes.push_back(std::move(cls));
+          } else if constexpr (std::is_same_v<T, Language>) {
+            w.element = "label";
+            w.text = fit(language_text(bar.niri, bar.xkb, m.fmt), m.cfg);
           } else {
             w.element = "label";
             w.text = fit(custom_text(m), m.cfg);
@@ -277,6 +364,7 @@ struct Response {
     for (const auto i : *list) section.children.push_back(widget(widget, i));
     root.children.push_back(std::move(section));
   }
+  for (auto& cls : window_classes) root.classes.push_back(std::move(cls));
   return root;
 }
 

@@ -31,6 +31,9 @@
 #include "file.hpp"
 #include "layout.hpp"
 #include "modules/bar.hpp"
+#include "niri/ipc.hpp"
+#include "niri/state.hpp"
+#include "niri/xkb.hpp"
 #include "paint.hpp"
 #include "process.hpp"
 #include "style/css.hpp"
@@ -179,8 +182,31 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  const auto styled_tree = [&] {
-    auto root = modules::tree(*bar);
+  // The xkb registry for niri/language, as libxkbregistry loads it (exotic layouts included).
+  if (bar->uses_language()) {
+    const char* root = std::getenv("XKB_CONFIG_ROOT");
+    const std::string dir = std::string{root && *root ? root : "/usr/share/X11/xkb"} + "/rules/";
+    for (const char* file : {"evdev.xml", "evdev.extras.xml"})
+      if (const auto xml = read_text(dir + file)) {
+        auto layouts = niri::parse_registry(*xml);
+        bar->xkb.insert(bar->xkb.end(), layouts.begin(), layouts.end());
+      }
+    if (bar->xkb.empty()) std::println(stderr, "cannot read {}evdev.xml: niri/language shows layouts by full name", dir);
+  }
+
+  // niri's event stream. Without it the niri modules stay empty and the rest still works.
+  Fd niri_events;
+  modules::LineBuffer niri_lines{1024 * 1024};  // a WindowsChanged with many windows is one long line
+  if (bar->uses_niri()) {
+    niri_events = niri::connect();
+    if (!niri_events || !niri::send_line(niri_events.get(), R"("EventStream")")) {
+      std::println(stderr, "cannot reach niri at $NIRI_SOCKET: the niri modules stay empty");
+      niri_events = Fd{};
+    }
+  }
+
+  const auto styled_tree = [&](std::string_view output) {
+    auto root = modules::tree(*bar, output);
     std::vector<style::Node> path;
     layout::cascade(*sheet, root, path);
     return root;
@@ -188,7 +214,7 @@ int main(int argc, char** argv) {
 
   // The configured height, or the text's natural height when none is set.
   const std::int32_t height = bar->settings.height.value_or(std::max(1, [&] {
-    auto root = styled_tree();
+    auto root = styled_tree("");
     return draw::natural_height(root, fonts);
   }()));
 
@@ -211,7 +237,7 @@ int main(int argc, char** argv) {
   }
 
   std::vector<wl::Pool> pools;
-  std::optional<layout::Widget> styled;  // recomputed when a module changes
+  bool stale = true;  // a module changed: every bar redraws
   // What each output last showed, in its buffer pixels, so a click finds the module drawn there.
   struct Shown {
     std::uint32_t output, scale120;
@@ -220,8 +246,8 @@ int main(int argc, char** argv) {
   std::vector<Shown> shown;
   std::array<std::uint8_t, 8192> buf{};
   for (;;) {
-    if (!styled) {
-      styled = styled_tree();
+    if (stale) {
+      stale = false;
       wl.invalidate();
     }
     for (const auto& t : wl.targets()) {
@@ -238,7 +264,8 @@ int main(int argc, char** argv) {
       const auto frame = pool->map.bytes().subspan(t.offset, t.pool_size / 2);
       std::span<std::uint32_t> px{reinterpret_cast<std::uint32_t*>(frame.data()), frame.size() / 4};
       paint::Canvas canvas{px, t.width, t.height};
-      auto laid_out = draw::frame(canvas, *styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
+      auto laid_out = draw::frame(canvas, styled_tree(wl.connector(t.output)), t.scale120, bar->settings.spacing,
+                                  bar->settings.fixed_center, fonts);
       std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
       shown.push_back({t.output, t.scale120, std::move(laid_out)});
       wl.present(t, pool->fd.get());
@@ -260,7 +287,8 @@ int main(int argc, char** argv) {
     const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
     ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at, nullptr);
 
-    std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0}};
+    std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0},
+                            {niri_events.get(), POLLIN, 0}};
     std::vector<std::size_t> owners;
     for (std::size_t i = 0; i < bar->modules.size(); ++i)
       if (const auto* c = std::get_if<modules::Custom>(&bar->modules[i]); c && c->child && c->child->out() >= 0)
@@ -285,8 +313,18 @@ int main(int argc, char** argv) {
       for (const auto& in : wl.take_input()) {
         const auto s = std::ranges::find(shown, in.output, &Shown::output);
         if (s == shown.end()) continue;
-        const auto module = layout::hit(s->root, draw::px(in.x, s->scale120));
-        if (!module) continue;
+        const auto* hit = layout::hit_widget(s->root, draw::px(in.x, s->scale120));
+        if (!hit || !hit->module) continue;
+        if (hit->workspace) {
+          // Waybar focuses on any button press over a workspace; scrolling does nothing.
+          const bool button = in.input == wl::Input::left || in.input == wl::Input::middle ||
+                              in.input == wl::Input::right || in.input == wl::Input::back ||
+                              in.input == wl::Input::forward;
+          if (button && !niri::act(niri::focus_workspace(*hit->workspace)))
+            std::println(stderr, "cannot reach niri to focus a workspace");
+          continue;
+        }
+        const auto module = hit->module;
         const auto r = modules::respond(*bar, *module, in.input);
         if (r.command && !launch(*r.command)) std::println(stderr, "cannot run: {}", *r.command);
         if (r.rerun) {
@@ -299,8 +337,24 @@ int main(int argc, char** argv) {
     }
 
     for (std::size_t k = 0; k < owners.size(); ++k)
-      if (fds[3 + k].revents & (POLLIN | POLLHUP | POLLERR))
-        if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) styled.reset();
+      if (fds[4 + k].revents & (POLLIN | POLLHUP | POLLERR))
+        if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) stale = true;
+
+    if (fds[3].revents & (POLLIN | POLLHUP | POLLERR)) {
+      std::array<char, 8192> text{};
+      for (;;) {
+        const auto n = ::recv(niri_events.get(), text.data(), text.size(), MSG_DONTWAIT);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && errno == EAGAIN) break;
+        if (n <= 0) {
+          std::println(stderr, "niri closed its event stream: the niri modules stop updating");
+          niri_events = Fd{};
+          break;
+        }
+        for (const auto& line : niri_lines.feed({text.data(), static_cast<std::size_t>(n)}))
+          if (niri::apply(bar->niri, line) == niri::Applied::changed) stale = true;
+      }
+    }
 
     if (fds[2].revents & POLLIN) {
       std::uint64_t expirations = 0;
@@ -310,7 +364,7 @@ int main(int argc, char** argv) {
         if (auto* c = std::get_if<modules::Clock>(&m)) {
           const auto before = c->text;
           modules::update_clock(*c, now);
-          if (c->text != before) styled.reset();
+          if (c->text != before) stale = true;
         }
         if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {
           run(*c);
@@ -334,7 +388,7 @@ int main(int argc, char** argv) {
               c->child->reaped();
               c->status = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
               // A continuous script may exit before its last output is read.
-              if ((c->child->out() >= 0 ? drain(*c) : finish_if_done(*c))) styled.reset();
+              if ((c->child->out() >= 0 ? drain(*c) : finish_if_done(*c))) stale = true;
             }
           }
           continue;
