@@ -420,4 +420,15 @@ static_assert(source_muted_format());
 // evidence: witnesses (no default sink: hidden)
 static_assert(modules::pulseaudio_text(pulse::Client{}, {}, *json::parse("{}")).empty());
 
+// evidence: witnesses (tooltip: the sink's description by default, tooltip-format with the label's fields)
+constexpr bool pulse_tooltip() {
+  const auto none = *json::parse("{}");
+  const auto fmt = *json::parse(R"({"tooltip-format": "{desc}: {volume}%"})");
+  modules::PulseaudioConfig cfg;
+  const auto c = connected().client;
+  return modules::pulseaudio_text(c, cfg, none, true) == "Some Device" &&
+         modules::pulseaudio_text(c, cfg, fmt, true) == "Some Device: 50%";
+}
+static_assert(pulse_tooltip());
+
 }  // namespace

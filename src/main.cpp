@@ -170,11 +170,17 @@ int main(int argc, char** argv) {
   warnings.clear();
   const auto style_text = read_text(style_path);
   if (!style_text) std::println(stderr, "cannot read {}: {}; drawing unstyled", style_path, std::strerror(errno));
-  auto sheet = style::parse(style_text.value_or(""), warnings);
-  if (!sheet) {
-    report(style_path, sheet.error(), "error");
+  auto user_sheet = style::parse(style_text.value_or(""), warnings);
+  if (!user_sheet) {
+    report(style_path, user_sheet.error(), "error");
     return 1;
   }
+  // GTK's tooltip look, under the user's rules: a dark box and light text, readable when the
+  // style says nothing about tooltips.
+  std::vector<config::Diagnostic> ignored;
+  const auto defaults = style::parse(
+      "tooltip { background-color: rgba(30, 30, 30, 0.9); color: #ffffff; border-radius: 4px; padding: 6px; }", ignored);
+  const auto sheet = defaults ? std::optional{user_sheet->under(*defaults)} : std::optional{*user_sheet};
   for (const auto& w : warnings) report(style_path, w, "warning");
 
   text::Library fonts{text::scan(text::font_dirs())};
@@ -188,7 +194,9 @@ int main(int argc, char** argv) {
   ::signal(SIGPIPE, SIG_IGN);
   const Fd sigfd{::signalfd(-1, &signals, SFD_CLOEXEC | SFD_NONBLOCK)};
   const Fd timer{::timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK)};
-  if (!sigfd || !timer) {
+  // Armed only while the pointer rests on a module: the tooltip's delay.
+  const Fd hover_timer{::timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)};
+  if (!sigfd || !timer || !hover_timer) {
     std::println(stderr, "cannot create the signal or timer fd: {}", std::strerror(errno));
     return 1;
   }
@@ -287,37 +295,86 @@ int main(int argc, char** argv) {
     layout::Widget root;
   };
   std::vector<Shown> shown;
+  // The module under the pointer and its tooltip; open once the delay has passed.
+  struct Tip {
+    std::uint32_t output;
+    std::size_t module;
+    std::int32_t x, width;  // logical, the module's border box
+    std::string text;
+    bool open = false;
+  };
+  std::optional<Tip> tip;
+  const auto tip_style = draw::tooltip_style(*sheet);
+  constexpr long hover_delay_ms = 500;  // GTK's tooltip delay, which Waybar has
+  const auto arm_hover = [&](long ms) {
+    const itimerspec t{{0, 0}, {ms / 1000, (ms % 1000) * 1'000'000}};
+    ::timerfd_settime(hover_timer.get(), 0, &t, nullptr);
+  };
+  // Opens, resizes or closes the tooltip for its current text.
+  const auto show_tip = [&] {
+    if (!tip || !tip->open) return;
+    tip->text = modules::tooltip_text(*bar, tip->module, wl.connector(tip->output), std::time(nullptr));
+    if (tip->text.empty()) {
+      wl.hide_tooltip(tip->output);
+      return;
+    }
+    const auto [w, h] = draw::tooltip_size(tip->text, tip_style, 120, fonts);
+    wl.show_tooltip(tip->output, tip->x, tip->width, w, h);
+  };
+  // Follows the pointer: a new module restarts the delay, leaving a module closes its tooltip.
+  const auto follow_hover = [&] {
+    std::optional<Tip> next;
+    if (const auto h = wl.hover())
+      if (const auto s = std::ranges::find(shown, h->output, &Shown::output); s != shown.end())
+        if (const auto* w = layout::hit_widget(s->root, draw::px(h->x, s->scale120)); w && w->module) {
+          const auto logical = [&](std::int32_t v) { return static_cast<std::int32_t>(std::int64_t{v} * 120 / s->scale120); };
+          next = Tip{h->output, *w->module, logical(w->x + w->style.margin.left),
+                     logical(w->width - w->style.margin.left - w->style.margin.right), {}, false};
+        }
+    if (next && tip && next->output == tip->output && next->module == tip->module) return;
+    if (tip) wl.hide_tooltip(tip->output);
+    tip = std::move(next);
+    arm_hover(tip ? hover_delay_ms : 0);
+  };
   std::array<std::uint8_t, 8192> buf{};
   for (;;) {
     if (stale) {
       stale = false;
       wl.invalidate();
+      show_tip();  // a changed module changes its tooltip too
     }
     for (const auto& t : wl.targets()) {
+      const auto same = [&](const wl::Pool& p) { return p.output == t.output && p.tooltip == t.tooltip; };
       if (t.new_pool) {
-        std::erase_if(pools, [&](const wl::Pool& p) { return p.output == t.output; });
+        std::erase_if(pools, same);
         auto p = wl::make_pool(t.output, t.pool_size);
         if (!p) {
           std::println(stderr, "cannot allocate {} bytes of shared memory", t.pool_size);
           return 1;
         }
+        p->tooltip = t.tooltip;
         pools.push_back(std::move(*p));
       }
-      const auto pool = std::ranges::find(pools, t.output, &wl::Pool::output);
+      const auto pool = std::ranges::find_if(pools, same);
       const auto frame = pool->map.bytes().subspan(t.offset, t.pool_size / 2);
       std::span<std::uint32_t> px{reinterpret_cast<std::uint32_t*>(frame.data()), frame.size() / 4};
       paint::Canvas canvas{px, t.width, t.height};
-      auto laid_out = draw::frame(canvas, styled_tree(wl.connector(t.output)), t.scale120, bar->settings.spacing,
-                                  bar->settings.fixed_center, fonts);
-      std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
-      shown.push_back({t.output, t.scale120, std::move(laid_out)});
+      if (t.tooltip) {
+        draw::draw_tooltip(canvas, tip && tip->output == t.output ? std::string_view{tip->text} : std::string_view{}, tip_style,
+                           t.scale120, fonts);
+      } else {
+        auto laid_out = draw::frame(canvas, styled_tree(wl.connector(t.output)), t.scale120, bar->settings.spacing,
+                                    bar->settings.fixed_center, fonts);
+        std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
+        shown.push_back({t.output, t.scale120, std::move(laid_out)});
+      }
       wl.present(t, pool->fd.get());
     }
     if (!wl::flush(sock.get(), wl.take())) {
       std::println(stderr, "lost the Wayland connection");
       return 1;
     }
-    std::erase_if(pools, [&](const wl::Pool& p) { return !wl.alive(p.output); });
+    std::erase_if(pools, [&](const wl::Pool& p) { return !wl.alive(p.output) || (p.tooltip && !wl.tooltip_shown(p.output)); });
     std::erase_if(shown, [&](const Shown& s) { return !wl.alive(s.output); });
 
     // One timer for everything: the next clock tick or interval run, whichever is first.
@@ -338,7 +395,7 @@ int main(int argc, char** argv) {
     ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at, nullptr);
 
     std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0},
-                            {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}};
+                            {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}, {hover_timer.get(), POLLIN, 0}};
     std::vector<std::size_t> owners;
     // Network sockets come after the scripts' pipes; each entry: (module, is_genl).
     std::vector<std::pair<std::size_t, bool>> net_owners;
@@ -373,7 +430,12 @@ int main(int argc, char** argv) {
         std::println(stderr, "{}", wl.error());
         return 1;
       }
+      follow_hover();
       for (const auto& in : wl.take_input()) {
+        // A button press closes the tooltip, as GTK's does; it comes back when the pointer moves on.
+        const bool press = in.input == wl::Input::left || in.input == wl::Input::middle || in.input == wl::Input::right ||
+                           in.input == wl::Input::back || in.input == wl::Input::forward;
+        if (press && tip && tip->open) wl.hide_tooltip(tip->output), tip->open = false, arm_hover(0);
         const auto s = std::ranges::find(shown, in.output, &Shown::output);
         if (s == shown.end()) continue;
         const auto* hit = layout::hit_widget(s->root, draw::px(in.x, s->scale120));
@@ -389,7 +451,12 @@ int main(int argc, char** argv) {
         }
         const auto module = hit->module;
         const auto r = modules::respond(*bar, *module, in.input);
+        if (press && !r.clock_action.empty() && tip) tip->open = true;  // the clock's actions act on its tooltip
         if (r.command && !launch(*r.command)) std::println(stderr, "cannot run: {}", *r.command);
+        if (!r.clock_action.empty())
+          if (auto* c = std::get_if<modules::Clock>(&bar->modules[*module]);
+              c && modules::clock_action(r.clock_action, c->view, c->on_scroll))
+            stale = true;  // the calendar in its tooltip changed
         if (r.volume_step != 0)
           if (auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[*module]); p && p->sock)
             (void)pulse::send_all(p->sock.get(), p->client.scroll(r.volume_step, p->cfg.max_volume.value_or(100)));
@@ -403,7 +470,7 @@ int main(int argc, char** argv) {
     }
 
     for (std::size_t k = 0; k < owners.size(); ++k)
-      if (fds[5 + k].revents & (POLLIN | POLLHUP | POLLERR))
+      if (fds[6 + k].revents & (POLLIN | POLLHUP | POLLERR))
         if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) stale = true;
 
     if (fds[3].revents & (POLLIN | POLLHUP | POLLERR)) {
@@ -454,6 +521,15 @@ int main(int argc, char** argv) {
       if (n->live->client.state().changed) {
         n->live->client.state().changed = false;
         stale = true;
+      }
+    }
+
+    if (fds[5].revents & POLLIN) {
+      std::uint64_t expirations = 0;
+      (void)::read(hover_timer.get(), &expirations, sizeof expirations);
+      if (tip && !tip->open) {
+        tip->open = true;
+        show_tip();
       }
     }
 

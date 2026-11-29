@@ -164,4 +164,23 @@ static_assert(path_for({.thermal_zone = 12}) == "/sys/class/thermal/thermal_zone
 static_assert(path_for({}) == "/sys/class/thermal/thermal_zone0/temp");
 static_assert(path_for({.hwmon_by_name = "nvme", .input_filename = "temp1_input", .thermal_zone = 1}) == std::nullopt);
 
+// evidence: witnesses (tooltips: Waybar's defaults per module, tooltip-format, tooltip-format-<state>)
+constexpr bool tooltips() {
+  modules::CpuReading r{{7, 3, 11}, {}, {}};
+  modules::CpuConfig cpu_cfg;
+  const auto none = *json::parse("{}");
+  const auto cpu_fmt = *json::parse(R"({"tooltip-format": "{usage}% / {usage1}%"})");
+  modules::MemoryConfig mem_cfg;
+  modules::TemperatureConfig t_cfg;
+  t_cfg.critical_threshold = 90;
+  const auto t_states = *json::parse(R"({"tooltip-format": "T {temperatureC}", "tooltip-format-critical": "HOT {temperatureC}"})");
+  return modules::cpu_text(r, cpu_cfg, none, true) == "Total: 7%\nCore0: 3%\nCore1: 11%" &&
+         modules::cpu_text(r, cpu_cfg, cpu_fmt, true) == "7% / 11%" &&
+         modules::memory_text(sys::parse_meminfo(meminfo), mem_cfg, none, true) == "11.4GiB used" &&
+         modules::temperature_text({54, 0, 0}, t_cfg, none, true) == "54°C" &&
+         modules::temperature_text({54, 0, 0}, t_cfg, t_states, true) == "T 54" &&
+         modules::temperature_text({95, 0, 0}, t_cfg, t_states, true) == "HOT 95";
+}
+static_assert(tooltips());
+
 }  // namespace

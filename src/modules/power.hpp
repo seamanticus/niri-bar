@@ -171,22 +171,36 @@ namespace detail {
       [](const std::string&) { return std::string{}; });
 }
 
-// The format a state and status select: format-<status>-<state>, format-<status>,
-// format-<state>, then format. section is the module's raw config.
+// The format a state and status select: <prefix>-<status>-<state>, <prefix>-<status>,
+// <prefix>-<state>, then fallback. prefix is "format" for the label, "tooltip-format" for the
+// tooltip. section is the module's raw config.
 [[nodiscard]] constexpr std::string pick_format(const json::Value& section, std::string_view status,
-                                                std::string_view state, std::string_view fallback) {
+                                                std::string_view state, std::string_view fallback,
+                                                std::string_view prefix = "format") {
   const auto get = [&](const std::string& key) -> std::optional<std::string> {
     const auto* v = section.find(key);
     if (v && v->string()) return *v->string();
     return std::nullopt;
   };
-  const std::string st{status}, sa{state};
+  const std::string p{prefix}, st{status}, sa{state};
+  if (!st.empty() && !sa.empty())
+    if (auto f = get(p + "-" + st + "-" + sa)) return *f;
+  if (!st.empty())
+    if (auto f = get(p + "-" + st)) return *f;
   if (!sa.empty())
-    if (auto f = get("format-" + st + "-" + sa)) return *f;
-  if (auto f = get("format-" + st)) return *f;
-  if (!sa.empty())
-    if (auto f = get("format-" + sa)) return *f;
+    if (auto f = get(p + "-" + sa)) return *f;
   return std::string{fallback};
+}
+
+// A tooltip's base format: tooltip-format, else the module's default.
+[[nodiscard]] constexpr std::string tooltip_base(const json::Value& section, std::string_view fallback) {
+  const auto* v = section.find("tooltip-format");
+  return v && v->string() ? *v->string() : std::string{fallback};
+}
+
+// The tooltip key, as Waybar reads it: true unless "tooltip": false.
+[[nodiscard]] constexpr bool tooltip_enabled(const json::Value& tooltip) {
+  return !(tooltip.boolean() && !*tooltip.boolean());
 }
 
 // The commands Waybar's battery "events" run for a change of state, and the new last event.

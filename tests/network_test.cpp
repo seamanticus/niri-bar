@@ -232,4 +232,18 @@ constexpr bool framing() {
 }
 static_assert(framing());
 
+// evidence: witnesses (the real config's tooltips: tooltip-format-<status>, then tooltip-format)
+constexpr std::string tip(std::string_view status) {
+  const auto section = *json::parse(R"j({"format": " {ifname} ", "tooltip-format": "{ifname}",
+                                        "tooltip-format-wifi": "{essid} ({signalStrength}%) ",
+                                        "tooltip-format-disconnected": "Disconnected"})j");
+  modules::NetworkConfig cfg;
+  cfg.format = " {ifname} ";
+  net::State s = fed({route(3, {192, 168, 1, 1}, 600), link(3, "wlan0", up_running, status != "disconnected"),
+                      addr(3, 2, 24, 0, {192, 168, 1, 50})});
+  if (status == "wifi") s.wifi = net::Wifi{"home", "", -45, 75, 5180};
+  return modules::network_text(s, {}, 0, cfg, section, true);
+}
+static_assert(tip("wifi") == "home (75%) " && tip("ethernet") == "wlan0" && tip("disconnected") == "Disconnected");
+
 }  // namespace

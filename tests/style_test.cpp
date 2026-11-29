@@ -185,4 +185,18 @@ constexpr bool real_style() {
 }
 static_assert(real_style());
 
+// evidence: witnesses (defaults under the user's sheet: the user's rule wins a tie, defaults fill the rest)
+constexpr bool layered() {
+  std::vector<style::Diagnostic> w;
+  // Two default rules, so an unshifted user rule (order 0) would sort before the second (order 1).
+  const auto defaults = style::parse("tooltip { padding: 6px; } tooltip { color: #ffffff; }", w);
+  const auto user = style::parse("tooltip { color: #111111; }", w);
+  if (!defaults || !user) return false;
+  const auto s = user->under(*defaults);
+  const std::array tip{Node{"tooltip", "", {}}};
+  const auto st = s.computed(tip);
+  return st.color == Rgba{0x11, 0x11, 0x11, 255} && st.padding == style::Edges{6, 6, 6, 6};
+}
+static_assert(layered());
+
 }  // namespace

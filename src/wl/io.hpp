@@ -77,6 +77,7 @@ struct Pool {
   std::uint32_t output;
   Fd fd;
   Mapping map;
+  bool tooltip = false;  // the output's tooltip popup rather than its bar
 };
 
 [[nodiscard]] inline std::optional<Pool> make_pool(std::uint32_t output, std::size_t size) {

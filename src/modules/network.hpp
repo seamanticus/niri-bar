@@ -77,11 +77,14 @@ struct Traffic {
 }
 
 [[nodiscard]] constexpr std::string network_text(const net::State& s, const Traffic& t, std::uint32_t link_speed_mbps,
-                                                 const NetworkConfig& cfg, const json::Value& section) {
+                                                 const NetworkConfig& cfg, const json::Value& section, bool tooltip = false) {
   const std::string status{s.status()};
   const auto& w = s.wifi.value_or(net::Wifi{});
   const auto threshold = state_of(cfg.states, w.strength, false);
-  const auto chosen = pick_format(section, status, threshold, cfg.format.value_or("{ifname}"));
+  const auto label_format = pick_format(section, status, threshold, cfg.format.value_or("{ifname}"));
+  // Waybar's tooltip: tooltip-format-<status>, tooltip-format, else the label's own format.
+  const auto chosen = tooltip ? pick_format(section, status, "", tooltip_base(section, label_format), "tooltip-format")
+                              : label_format;
   const auto tpl = format::Template::parse(chosen);
   if (!tpl || chosen.empty()) return {};
   const auto family = cfg.family.value_or(Family::ipv4);

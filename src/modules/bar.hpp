@@ -27,6 +27,8 @@
 #include "modules/niri.hpp"
 #include "modules/power.hpp"
 #include "modules/system.hpp"
+#include "modules/calendar.hpp"
+#include "modules/clock.hpp"
 #include "modules/network.hpp"
 #include "modules/pulseaudio.hpp"
 #include "pulse/client.hpp"
@@ -44,6 +46,10 @@ struct Clock {
   format::Template fmt;
   bool seconds = false;
   std::string text;
+  std::optional<format::Template> tooltip_fmt;  // tooltip-format, when set
+  CalendarOptions calendar;
+  CalendarView view;          // changed by the clock's actions
+  std::int32_t on_scroll = 1;  // months per shift
 };
 
 struct Custom {
@@ -403,7 +409,32 @@ template <class T>
       bool seconds = false;
       for (const auto& p : t->pieces())
         if (const auto* f = std::get_if<format::Field>(&p); f && f->time) seconds = seconds || shows_seconds(*f->time);
-      bar.modules.push_back(Clock{name, std::move(*cfg), std::move(*t), seconds, {}});
+      Clock m;
+      m.name = name, m.fmt = std::move(*t), m.seconds = seconds;
+      if (const auto* tf = cfg->tooltip_format.string()) {
+        auto tt = detail::templ(c, key, *tf, "", std::initializer_list<std::string_view>{"calendar"}, true);
+        if (!tt) return std::unexpected{tt.error()};
+        m.tooltip_fmt = std::move(*tt);
+      }
+      if (cfg->calendar.object()) {
+        auto cal = config::read<CalendarConfig>(cfg->calendar, std::string{key} + ".calendar", warnings);
+        if (!cal) return std::unexpected{cal.error()};
+        auto opts = calendar_options(*cal);
+        if (!opts) return std::unexpected{detail::error_at(c, key, opts.error())};
+        m.calendar = *opts, m.view.mode = opts->mode, m.on_scroll = cal->on_scroll.value_or(1);
+        // calendar.on-click-right is Waybar's old spelling of actions.on-click-right.
+        if (cal->on_click_right && !cfg->actions.find("on-click-right")) {
+          json::Value::Object a = cfg->actions.object() ? *cfg->actions.object() : json::Value::Object{};
+          a.push_back({"on-click-right", json::Value{*cal->on_click_right}});
+          cfg->actions = json::Value{std::move(a)};
+        }
+      }
+      if (const auto* a = cfg->actions.object())
+        for (const auto& [input, action] : *a)
+          if (!action.string() || (*action.string() != "mode" && !action.string()->starts_with("shift_")))
+            warnings.push_back(detail::error_at(c, key, "actions." + input + ": only mode and shift_* actions are supported"));
+      m.cfg = std::move(*cfg);
+      bar.modules.push_back(std::move(m));
       return bar.modules.size() - 1;
     }
     if (name.kind == "custom") {
@@ -496,10 +527,11 @@ inline void update_clock(Clock& c, std::time_t now) {
 
 // The battery's label: the format its status and state select, Waybar's fields. Empty (the
 // module hidden) without a battery, or when the selected format is empty.
-[[nodiscard]] inline std::string battery_text(const Battery& b) {
+[[nodiscard]] inline std::string battery_text(const Battery& b, bool tooltip = false) {
   if (!b.dir) return {};
   const auto status = status_class(b.info.status);
-  const auto text = pick_format(b.section, status, b.state, b.cfg.format.value_or("{capacity}%"));
+  const auto text = tooltip ? pick_format(b.section, status, b.state, tooltip_base(b.section, "{timeTo}"), "tooltip-format")
+                            : pick_format(b.section, status, b.state, b.cfg.format.value_or("{capacity}%"));
   auto t = format::Template::parse(text);
   if (!t || text.empty()) return {};  // every format was checked at load; empty hides, as in Waybar
   std::vector<std::string> alts{status + "-" + b.state, status, b.state};
@@ -518,12 +550,13 @@ inline void update_clock(Clock& c, std::time_t now) {
       [](const std::string&) { return std::string{}; }));
 }
 
-[[nodiscard]] inline std::string backlight_text(const Backlight& b) {
+[[nodiscard]] inline std::string backlight_text(const Backlight& b, bool tooltip = false) {
   if (!b.device) return {};
   const auto percent = backlight_percent(*b.device);
   const auto state = state_of(b.cfg.states, percent, false);
-  const std::string fallback = b.cfg.format.value_or("{percent}%");
-  const auto chosen = state.empty() ? fallback : pick_format(b.section, state, "", fallback);  // format-<state>
+  const auto label_format = pick_format(b.section, state, "", b.cfg.format.value_or("{percent}%"));  // format-<state>
+  // Waybar's tooltip: tooltip-format, else the label's format.
+  const auto chosen = tooltip ? tooltip_base(b.section, label_format) : label_format;
   auto t = format::Template::parse(chosen);
   if (!t || chosen.empty()) return {};
   const auto ic = icon(b.cfg.format_icons, percent, {});
@@ -573,6 +606,7 @@ struct Response {
   std::optional<std::string> command;
   bool rerun = false;
   std::int32_t volume_step = 0;  // pulseaudio's own scroll: percent up (+) or down (-)
+  std::string clock_action;      // the clock's own action: mode, shift_up, ...
 };
 
 [[nodiscard]] inline Response respond(const Bar& bar, std::size_t i, wl::Input in) {
@@ -583,9 +617,21 @@ struct Response {
           return {};
         } else if constexpr (std::is_same_v<T, Workspaces>) {
           return {};  // a button click focuses its workspace; see the widget's workspace
+        } else if constexpr (std::is_same_v<T, Clock>) {
+          // A configured action takes the input; else the module's own command, if any.
+          constexpr std::pair<wl::Input, std::string_view> keys[] = {
+              {wl::Input::left, "on-click"},           {wl::Input::middle, "on-click-middle"},
+              {wl::Input::right, "on-click-right"},    {wl::Input::back, "on-click-backward"},
+              {wl::Input::forward, "on-click-forward"}, {wl::Input::scroll_up, "on-scroll-up"},
+              {wl::Input::scroll_down, "on-scroll-down"}, {wl::Input::scroll_left, "on-scroll-left"},
+              {wl::Input::scroll_right, "on-scroll-right"}};
+          for (const auto& [k, name] : keys)
+            if (k == in)
+              if (const auto* a = m.cfg.actions.find(name); a && a->string()) return Response{std::nullopt, false, 0, *a->string()};
+          return Response{command_for(m.cfg, in), false, 0, {}};
         } else if constexpr (std::is_same_v<T, Pulseaudio>) {
           // Waybar changes the volume itself only when neither scroll command is set.
-          Response r{command_for(m.cfg, in), false, 0};
+          Response r{command_for(m.cfg, in), false, 0, {}};
           const bool scroll = in == wl::Input::scroll_up || in == wl::Input::scroll_down ||
                               in == wl::Input::scroll_left || in == wl::Input::scroll_right;
           if (scroll && !m.cfg.on_scroll_up && !m.cfg.on_scroll_down) {
@@ -594,9 +640,76 @@ struct Response {
           }
           return r;
         } else {
-          Response r{command_for(m.cfg, in), false};
+          Response r{command_for(m.cfg, in), false, 0, {}};
           if constexpr (std::is_same_v<T, Custom>) r.rerun = r.command.has_value() && m.cfg.exec_on_event;
           return r;
+        }
+      },
+      bar.modules[i]);
+}
+
+// The text a module's tooltip shows, as Waybar fills it; empty: no tooltip. Markup is reduced
+// to text like the labels'.
+[[nodiscard]] inline std::string tooltip_text(const Bar& bar, std::size_t i, std::string_view output, std::time_t now) {
+  return std::visit(
+      [&](const auto& m) -> std::string {
+        using T = std::decay_t<decltype(m)>;
+        if constexpr (std::is_same_v<T, Group> || std::is_same_v<T, Workspaces>) {
+          return {};
+        } else {
+          if (!tooltip_enabled(m.cfg.tooltip)) return {};
+          if constexpr (std::is_same_v<T, Clock>) {
+            if (!m.tooltip_fmt) return {};
+            std::tm tm{};
+            if (!::localtime_r(&now, &tm)) return {};
+            const Date today{tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday};
+            return markup_to_text(clock_tooltip(*m.tooltip_fmt, m.calendar, m.view, today,
+                                                [&](const std::string& spec) { return strftime_local(spec, now); }));
+          } else if constexpr (std::is_same_v<T, Custom>) {
+            if (m.failed || !m.output) return {};
+            const auto& o = *m.output;
+            if (const auto* tf = m.cfg.tooltip_format.string()) {
+              const auto t = format::Template::parse(*tf);
+              if (!t) return {};
+              std::vector<std::string> alts;
+              if (!o.alt.empty()) alts.push_back(o.alt);
+              return markup_to_text(t->render(
+                  [&](std::string_view f) -> format::Arg {
+                    if (f == "tooltip") return o.tooltip;
+                    if (f == "alt") return o.alt;
+                    if (f == "icon") return icon(m.cfg.format_icons, o.percentage, alts);
+                    if (f == "percentage") return *json::Number::make(o.percentage, 0);
+                    return o.text;
+                  },
+                  [](const std::string&) { return std::string{}; }));
+            }
+            return o.text == o.tooltip ? custom_text(m) : markup_to_text(o.tooltip);
+          } else if constexpr (std::is_same_v<T, WindowTitle>) {
+            const auto* ws = [&]() -> const niri::Workspace* {
+              for (const auto& w : bar.niri.workspaces)
+                if (m.cfg.separate_outputs ? w.active && w.output == output : w.focused) return &w;
+              return nullptr;
+            }();
+            const auto* win = ws && ws->active_window ? bar.niri.window(*ws->active_window) : nullptr;
+            return win ? win->title : std::string{};
+          } else if constexpr (std::is_same_v<T, Language>) {
+            return {};
+          } else if constexpr (std::is_same_v<T, Battery>) {
+            return battery_text(m, true);
+          } else if constexpr (std::is_same_v<T, Backlight>) {
+            return backlight_text(m, true);
+          } else if constexpr (std::is_same_v<T, Cpu>) {
+            return m.last.empty() ? std::string{} : cpu_text(m.reading, m.cfg, m.section, true);
+          } else if constexpr (std::is_same_v<T, Memory>) {
+            return memory_text(m.info, m.cfg, m.section, true);
+          } else if constexpr (std::is_same_v<T, Thermometer>) {
+            return m.reading ? temperature_text(*m.reading, m.cfg, m.section, true) : std::string{};
+          } else if constexpr (std::is_same_v<T, Network>) {
+            const auto& st = m.live->client.state();
+            return network_text(st, m.live->traffic, m.live->link_speed, m.cfg, m.section, true);
+          } else if constexpr (std::is_same_v<T, Pulseaudio>) {
+            return m.sock ? pulseaudio_text(m.client, m.cfg, m.section, true) : std::string{};
+          }
         }
       },
       bar.modules[i]);

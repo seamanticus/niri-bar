@@ -57,10 +57,22 @@ struct CpuReading {
   sys::Frequencies freq;
 };
 
-[[nodiscard]] constexpr std::string cpu_text(const CpuReading& r, const CpuConfig& cfg, const json::Value& section) {
+// Waybar's default cpu tooltip: the total, then each core.
+[[nodiscard]] constexpr std::string cpu_cores_text(const std::vector<std::int32_t>& usage) {
+  const auto n = [](std::int64_t v) { return format::plain(*json::Number::make(v, 0)); };
+  std::string s;
+  for (std::size_t i = 0; i < usage.size(); ++i)
+    s += i == 0 ? "Total: " + n(usage[0]) + "%" : "\nCore" + n(static_cast<std::int64_t>(i - 1)) + ": " + n(usage[i]) + "%";
+  return s;
+}
+
+[[nodiscard]] constexpr std::string cpu_text(const CpuReading& r, const CpuConfig& cfg, const json::Value& section,
+                                             bool tooltip = false) {
   const std::int32_t total = r.usage.empty() ? 0 : r.usage[0];
   const auto state = state_of(cfg.states, total, false);
-  const auto chosen = state.empty() ? cfg.format.value_or("{usage}%") : pick_format(section, state, "", cfg.format.value_or("{usage}%"));
+  const std::string base = tooltip ? tooltip_base(section, "") : cfg.format.value_or("{usage}%");
+  const auto chosen = pick_format(section, state, "", base, tooltip ? "tooltip-format" : "format");
+  if (tooltip && chosen.empty()) return cpu_cores_text(r.usage);
   const auto t = format::Template::parse(chosen);
   if (!t || chosen.empty()) return {};
   const std::vector<std::string> alts{state};
@@ -91,12 +103,16 @@ struct CpuReading {
       [](const std::string&) { return std::string{}; }));
 }
 
-[[nodiscard]] constexpr std::string memory_text(const sys::Meminfo& m, const MemoryConfig& cfg, const json::Value& section) {
+[[nodiscard]] constexpr std::string memory_text(const sys::Meminfo& m, const MemoryConfig& cfg, const json::Value& section,
+                                                bool tooltip = false) {
   if (m.total <= 0) return {};
   const auto unit = sys::unit_named(cfg.unit.value_or("GiB")).value_or(sys::Unit{"GiB", 1 << 20, 1});
   const auto percent = sys::used_percent(m.total, m.available);
   const auto state = state_of(cfg.states, percent, false);
-  const auto chosen = state.empty() ? cfg.format.value_or("{}%") : pick_format(section, state, "", cfg.format.value_or("{}%"));
+  // Waybar's default tooltip: "11.4GiB used".
+  const std::string base =
+      tooltip ? tooltip_base(section, "{used:.1f}" + std::string{unit.name} + " used") : cfg.format.value_or("{}%");
+  const auto chosen = pick_format(section, state, "", base, tooltip ? "tooltip-format" : "format");
   const auto t = format::Template::parse(chosen);
   if (!t || chosen.empty()) return {};
   const std::vector<std::string> alts{state};
@@ -124,10 +140,10 @@ struct CpuReading {
 }
 
 [[nodiscard]] constexpr std::string temperature_text(const sys::Temperature& t, const TemperatureConfig& cfg,
-                                                     const json::Value& section) {
+                                                     const json::Value& section, bool tooltip = false) {
   const auto state = temperature_state(t.c, cfg);
-  const std::string fallback = cfg.format.value_or("{temperatureC}°C");
-  const auto chosen = state.empty() ? fallback : pick_format(section, state, "", fallback);
+  const std::string fallback = tooltip ? tooltip_base(section, "{temperatureC}°C") : cfg.format.value_or("{temperatureC}°C");
+  const auto chosen = pick_format(section, state, "", fallback, tooltip ? "tooltip-format" : "format");
   const auto tpl = format::Template::parse(chosen);
   if (!tpl || chosen.empty()) return {};
   const auto num = [](std::int64_t v) { return *json::Number::make(v, 0); };

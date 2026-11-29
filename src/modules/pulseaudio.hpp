@@ -68,17 +68,20 @@ inline constexpr std::string_view source_fields[] = {"", "volume", "source_desc"
 
 // The label; empty (hidden) without a default sink.
 [[nodiscard]] constexpr std::string pulseaudio_text(const pulse::Client& c, const PulseaudioConfig& cfg,
-                                                    const json::Value& section) {
+                                                    const json::Value& section, bool tooltip = false) {
   const auto& sink = c.sink();
   if (!sink) return {};
   const auto& source = c.source();
   const auto volume = pulse::percent(sink->volume);
   const auto source_volume = source ? pulse::percent(source->volume) : 0;
   const auto state = state_of(cfg.states, volume, true);
-  const auto chosen = pulse_format(section, pulse::is_bluetooth(*sink), sink->muted, state, cfg.format.value_or("{volume}%"));
+  // Waybar's tooltip: tooltip-format with the label's fields, else the sink's description.
+  const auto chosen = tooltip ? tooltip_base(section, "")
+                              : pulse_format(section, pulse::is_bluetooth(*sink), sink->muted, state, cfg.format.value_or("{volume}%"));
+  const std::string sink_desc = one_line(sink->description), source_desc = source ? one_line(source->description) : "";
+  if (tooltip && chosen.empty()) return sink_desc;
   const auto tpl = format::Template::parse(chosen);
   if (!tpl || chosen.empty()) return {};
-  const std::string sink_desc = one_line(sink->description), source_desc = source ? one_line(source->description) : "";
   const bool source_muted = source && source->muted;
   const auto source_tpl = format::Template::parse(
       (source_muted ? cfg.format_source_muted : cfg.format_source).value_or("{volume}%"));

@@ -1,8 +1,11 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "layout.hpp"
@@ -132,6 +135,71 @@ inline layout::Widget frame(paint::Canvas& c, layout::Widget root, std::uint32_t
   paint_widget(c, window, c.height(), fonts);
   for (const auto& section : root.children) paint_widget(c, section, c.height(), fonts);
   return root;
+}
+
+// A tooltip: the tooltip node's box around its label's lines. Waybar's nodes are
+// tooltip > label; both are styled by the sheet.
+struct TooltipStyle {
+  style::Style box, label;
+};
+
+[[nodiscard]] inline TooltipStyle tooltip_style(const style::Stylesheet& sheet) {
+  const std::array tip{style::Node{"tooltip", "", {}}};
+  const std::array label{style::Node{"tooltip", "", {}}, style::Node{"label", "", {}}};
+  return {sheet.computed(tip), sheet.computed(label)};
+}
+
+[[nodiscard]] inline std::vector<std::string_view> lines_of(std::string_view text) {
+  std::vector<std::string_view> out;
+  while (true) {
+    const auto nl = text.find('\n');
+    out.push_back(text.substr(0, nl));
+    if (nl == text.npos) return out;
+    text.remove_prefix(nl + 1);
+  }
+}
+
+// Everything around the text: padding, border and margin of both nodes, on one axis.
+[[nodiscard]] constexpr std::int32_t tooltip_chrome(const style::Style& s, bool vertical) {
+  const auto sum = [&](const style::Edges& e) { return vertical ? e.top + e.bottom : e.left + e.right; };
+  return sum(s.padding) + sum(s.border_width) + sum(s.margin);
+}
+
+// The tooltip's size in pixels at style scale s (logical when s is 120).
+[[nodiscard]] inline std::pair<std::int32_t, std::int32_t> tooltip_size(std::string_view text, const TooltipStyle& st,
+                                                                        std::uint32_t scale120, text::Library& fonts) {
+  auto* face = fonts.get(st.label.font_family, st.label.font_weight);
+  if (!face) return {0, 0};
+  const auto size = px(st.label.font_size, scale120);
+  std::int32_t w = 0, lines = 0;
+  for (const auto line : lines_of(text)) w = std::max(w, face->shape(line, size).width), ++lines;
+  const std::int32_t h = lines * (face->ascent(size) + face->descent(size));
+  const auto chrome = [&](bool v) { return px(tooltip_chrome(st.box, v), scale120) + px(tooltip_chrome(st.label, v), scale120); };
+  return {w + chrome(false), h + chrome(true)};
+}
+
+inline void draw_tooltip(paint::Canvas& c, std::string_view text, const TooltipStyle& st, std::uint32_t scale120,
+                         text::Library& fonts) {
+  c.fill(0, 0, c.width(), c.height(), {0, 0, 0, 0});
+  auto box = st.box, label = st.label;
+  for (auto* s : {&box, &label}) {
+    s->margin = px(s->margin, scale120), s->padding = px(s->padding, scale120);
+    s->border_width = px(s->border_width, scale120), s->border_radius = px(s->border_radius, scale120);
+  }
+  const auto& m = box.margin;
+  draw_box(c, m.left, m.top, c.width() - m.left - m.right, c.height() - m.top - m.bottom, box);
+  auto* face = fonts.get(label.font_family, label.font_weight);
+  if (!face) return;
+  const auto size = px(label.font_size, scale120);
+  const std::int32_t line_h = face->ascent(size) + face->descent(size);
+  const std::int32_t x = m.left + box.border_width.left + box.padding.left + label.margin.left + label.border_width.left +
+                         label.padding.left;
+  std::int32_t baseline = m.top + box.border_width.top + box.padding.top + label.margin.top + label.border_width.top +
+                          label.padding.top + face->ascent(size);
+  for (const auto line : lines_of(text)) {
+    for (const auto& g : face->shape(line, size).glyphs) c.glyph(face->glyph(g.glyph, size), x + g.x, baseline, label.color);
+    baseline += line_h;
+  }
 }
 
 // The height a bar needs for its text when the config sets none: the tallest label's line

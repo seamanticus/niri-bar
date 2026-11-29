@@ -203,6 +203,18 @@ class Stylesheet {
  public:
   [[nodiscard]] constexpr const std::vector<Rule>& rules() const { return rules_; }
 
+  // defaults' rules placed before this sheet's, so every rule here wins a specificity tie.
+  [[nodiscard]] constexpr Stylesheet under(const Stylesheet& defaults) const {
+    Stylesheet out;
+    out.rules_ = defaults.rules_;
+    const auto shift = static_cast<std::uint32_t>(out.rules_.size());
+    for (auto r : rules_) {
+      r.order += shift;
+      out.rules_.push_back(std::move(r));
+    }
+    return out;
+  }
+
   // The style of path.back(): its parent's inherited properties, then every matching
   // rule from lowest to highest (specificity, order).
   [[nodiscard]] constexpr Style computed(std::span<const Node> path) const {
