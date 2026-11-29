@@ -39,6 +39,7 @@
 #include "sys/uevent.hpp"
 #include "paint.hpp"
 #include "process.hpp"
+#include "pulse/io.hpp"
 #include "style/css.hpp"
 #include "text/library.hpp"
 #include "wl/client.hpp"
@@ -47,6 +48,18 @@
 namespace {
 
 using namespace nbar;
+
+// (Re)connects a pulseaudio module and sends the handshake; retries after 10 s on failure.
+void connect_pulse(modules::Pulseaudio& m, std::time_t now, bool report_failure) {
+  std::string path;
+  m.client = pulse::Client{};
+  m.sock = pulse::connect_server(path);
+  if (m.sock && pulse::send_all(m.sock.get(), m.client.start(pulse::cookie()))) return;
+  if (report_failure)
+    std::println(stderr, "{}: cannot connect to {}: retrying every 10 s", m.name.id, path.empty() ? "pulse (no XDG_RUNTIME_DIR)" : path);
+  m.sock = Fd{};
+  m.next_retry = now + 10;
+}
 
 std::string config_dir() {
   if (const char* x = std::getenv("XDG_CONFIG_HOME"); x && *x) return std::string{x} + "/niri-bar";
@@ -240,6 +253,7 @@ int main(int argc, char** argv) {
       c->next_read = now + 1;  // a second reading one second on gives the first usage
     }
     if (auto* x = std::get_if<modules::Memory>(&m)) (void)sys::refresh(*x, now);
+    if (auto* p = std::get_if<modules::Pulseaudio>(&m)) connect_pulse(*p, now, true);
     if (auto* n = std::get_if<modules::Network>(&m)) {
       if (!n->live->open()) std::println(stderr, "{}: cannot open rtnetlink: {}", n->name.id, std::strerror(errno));
       else if (!n->live->genl) std::println(stderr, "{}: no nl80211: wifi details stay empty", n->name.id);
@@ -317,6 +331,7 @@ int main(int argc, char** argv) {
       if (const auto* x = std::get_if<modules::Memory>(&m)) due = std::min(due, x->next_read);
       if (const auto* x = std::get_if<modules::Thermometer>(&m)) due = std::min(due, x->next_read);
       if (const auto* x = std::get_if<modules::Network>(&m)) due = std::min(due, x->next_read);
+      if (const auto* x = std::get_if<modules::Pulseaudio>(&m); x && !x->sock) due = std::min(due, x->next_retry);
       if (const auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read) due = std::min(due, b->next_read);
     }
     const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
@@ -330,6 +345,11 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < bar->modules.size(); ++i)
       if (const auto* c = std::get_if<modules::Custom>(&bar->modules[i]); c && c->child && c->child->out() >= 0)
         fds.push_back({c->child->out(), POLLIN, 0}), owners.push_back(i);
+    const std::size_t pulse_base = fds.size();
+    std::vector<std::size_t> pulse_owners;
+    for (std::size_t i = 0; i < bar->modules.size(); ++i)
+      if (const auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[i]); p && p->sock)
+        fds.push_back({p->sock.get(), POLLIN, 0}), pulse_owners.push_back(i);
     const std::size_t net_base = fds.size();
     for (std::size_t i = 0; i < bar->modules.size(); ++i)
       if (const auto* n = std::get_if<modules::Network>(&bar->modules[i])) {
@@ -370,6 +390,9 @@ int main(int argc, char** argv) {
         const auto module = hit->module;
         const auto r = modules::respond(*bar, *module, in.input);
         if (r.command && !launch(*r.command)) std::println(stderr, "cannot run: {}", *r.command);
+        if (r.volume_step != 0)
+          if (auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[*module]); p && p->sock)
+            (void)pulse::send_all(p->sock.get(), p->client.scroll(r.volume_step, p->cfg.max_volume.value_or(100)));
         if (r.rerun) {
           if (auto* c = std::get_if<modules::Custom>(&bar->modules[*module])) {
             if (c->continuous()) start(*c);
@@ -396,6 +419,29 @@ int main(int argc, char** argv) {
         }
         for (const auto& line : niri_lines.feed({text.data(), static_cast<std::size_t>(n)}))
           if (niri::apply(bar->niri, line) == niri::Applied::changed) stale = true;
+      }
+    }
+
+    for (std::size_t k = 0; k < pulse_owners.size(); ++k) {
+      if (!(fds[pulse_base + k].revents & (POLLIN | POLLHUP | POLLERR))) continue;
+      auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[pulse_owners[k]]);
+      if (!p) continue;
+      std::array<std::uint8_t, 8192> in{};
+      const auto n = ::recv(p->sock.get(), in.data(), in.size(), MSG_DONTWAIT);
+      if (n < 0 && (errno == EAGAIN || errno == EINTR)) continue;
+      const bool lost = n <= 0 ||
+                        !pulse::send_all(p->sock.get(), p->client.receive(std::span{in}.first(static_cast<std::size_t>(n)))) ||
+                        p->client.phase() == pulse::Phase::failed;
+      if (lost) {
+        // pipewire-pulse restarting closes the socket: hide, and come back when it does.
+        if (p->client.phase() == pulse::Phase::failed)
+          std::println(stderr, "{}: protocol error: {}", p->name.id, p->client.error());
+        p->sock = Fd{};
+        p->next_retry = std::time(nullptr) + 2;
+        stale = true;
+      } else if (p->client.revision() != p->shown) {
+        p->shown = p->client.revision();
+        stale = true;
       }
     }
 
@@ -448,6 +494,7 @@ int main(int argc, char** argv) {
         if (auto* x = std::get_if<modules::Cpu>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* x = std::get_if<modules::Memory>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* x = std::get_if<modules::Thermometer>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
+        if (auto* p = std::get_if<modules::Pulseaudio>(&m); p && !p->sock && p->next_retry <= now) connect_pulse(*p, now, false);
         if (auto* x = std::get_if<modules::Network>(&m); x && x->next_read <= now) {
           x->live->sample();  // bandwidth always moves, so the label is redrawn each interval
           x->next_read = now + x->cfg.interval.value_or(60);

@@ -5,9 +5,12 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
+#include "config/json.hpp"
+#include "modules/pulseaudio.hpp"
 #include "pulse/client.hpp"
 #include "pulse/wire.hpp"
 
@@ -315,5 +318,106 @@ static_assert(kind_of("Unknown", "headset") == "headset");
 static_assert(kind_of("analog-output-headphones", "headset") == "headphone");  // headphone is listed first
 static_assert(kind_of("HDMI-Output-1", "") == "hdmi");
 static_assert(kind_of("Unknown", "").empty());
+
+// The real config's pulseaudio section, icons shortened to letters so the checks read.
+constexpr std::string_view pulse_section = R"j({
+  "format": "{icon}{volume}{format_source}", "format-bluetooth": "{icon}  {volume}{format_source}",
+  "format-bluetooth-muted": "BM{format_source}", "format-muted": "M{format_source}",
+  "format-source": "", "format-source-muted": "",
+  "format-icons": {"default": "D", "headphone": "H", "speaker": "S", "headset": "T"},
+  "scroll-step": 5, "max-volume": 200})j";
+
+constexpr modules::PulseaudioConfig pulse_cfg(const json::Value& section) {
+  modules::PulseaudioConfig cfg;
+  cfg.format = *section.find("format")->string();
+  cfg.format_icons = *section.find("format-icons");
+  cfg.format_source = *section.find("format-source")->string();
+  cfg.format_source_muted = *section.find("format-source-muted")->string();
+  return cfg;
+}
+
+// After the handshake: 3 sink, 4 source; then a change event and 5 sink, 6 source.
+constexpr pulse::Client with(const DeviceSpec& sink, const DeviceSpec& source) {
+  auto s = connected();
+  (void)s.client.receive(Server{}.u32(pulse::command::subscribe_event).u32(0xFFFFFFFF).u32(0x0010).u32(1).frame());
+  auto both = device_reply(5, sink);
+  const auto src = device_reply(6, source);
+  both.insert(both.end(), src.begin(), src.end());
+  (void)s.client.receive(both);
+  return s.client;
+}
+
+// evidence: witnesses (the real config: speakers 50 %, a muted mic gives an empty format-source)
+constexpr bool pulse_label() {
+  const auto section = *json::parse(pulse_section);
+  const auto cfg = pulse_cfg(section);
+  const auto c = connected().client;
+  return modules::pulseaudio_text(c, cfg, section) == "S50" &&
+         modules::pulseaudio_classes(c, cfg) == std::vector<std::string>{"source-muted"};
+}
+static_assert(pulse_label());
+
+constexpr std::array<std::uint32_t, 2> stereo_25{0x4000, 0x4000};
+constexpr DeviceSpec muted_headphones{57, "alsa_output.x", "alsa_output.x.monitor", stereo_25, true,
+                                      "analog-output-headphones", "", 1};
+constexpr DeviceSpec live_mic{58, "alsa_input.x", "", mono_30, false, "", "", 0};
+
+// evidence: witnesses (muted: format-muted and classes; a bluetooth sink: format-bluetooth, its muted
+// variant, and the fallback to format-muted when the bluetooth one is missing)
+constexpr bool pulse_states() {
+  const auto section = *json::parse(pulse_section);
+  auto cfg = pulse_cfg(section);
+  const auto muted = with(muted_headphones, live_mic);
+  const auto bt = with(headset, live_mic);
+  return modules::pulseaudio_text(muted, cfg, section) == "M" &&
+         modules::pulseaudio_classes(muted, cfg) == std::vector<std::string>{"muted", "sink-muted"} &&
+         modules::pulseaudio_text(bt, cfg, section) == "T  50" &&
+         modules::pulseaudio_classes(bt, cfg) == std::vector<std::string>{"bluetooth"} &&
+         modules::pulse_format(section, true, true, "", "x") == "BM{format_source}" &&
+         modules::pulse_format(*json::parse(R"({"format-muted": "M"})"), true, true, "", "x") == "M" &&
+         modules::pulse_format(*json::parse(R"({"format-low": "L"})"), false, false, "low", "x") == "L" &&
+         modules::pulse_format(*json::parse("{}"), false, false, "low", "x") == "x";
+}
+static_assert(pulse_states());
+
+// evidence: witnesses (Waybar's icon key order: sink-muted, sink, source, port kind-muted, port kind)
+constexpr bool pulse_icons() {
+  const auto c = with(muted_headphones, live_mic);
+  const auto keys = modules::pulse_icon_keys(*c.sink(), c.source());
+  const auto by_name = *json::parse(R"({"alsa_output.x": "N", "headphone-muted": "HM", "default": "D"})");
+  const auto by_port = *json::parse(R"({"headphone-muted": "HM", "headphone": "H"})");
+  return keys == std::vector<std::string>{"alsa_output.x-muted", "alsa_output.x", "alsa_input.x", "headphone-muted", "headphone"} &&
+         modules::icon(by_name, 25, keys) == "N" && modules::icon(by_port, 25, keys) == "HM";
+}
+static_assert(pulse_icons());
+
+// evidence: witnesses (the source format: {volume} and {source_desc}; default {volume}%)
+constexpr bool source_format() {
+  const auto section = *json::parse(R"({"format": "{volume} [{format_source}]", "format-source": "{volume} {source_desc}"})");
+  modules::PulseaudioConfig cfg;
+  cfg.format = "{volume} [{format_source}]";
+  cfg.format_source = "{volume} {source_desc}";
+  const auto c = with(speakers, live_mic);
+  modules::PulseaudioConfig plain;
+  plain.format = "{format_source}";
+  return modules::pulseaudio_text(c, cfg, section) == "50 [30 Some Device]" &&
+         modules::pulseaudio_text(c, plain, *json::parse("{}")) == "30%";
+}
+static_assert(source_format());
+
+// evidence: witnesses (a muted source takes format-source-muted, a live one format-source)
+constexpr bool source_muted_format() {
+  modules::PulseaudioConfig cfg;
+  cfg.format = "{format_source}";
+  cfg.format_source = "on {volume}";
+  cfg.format_source_muted = "off";
+  const auto empty = *json::parse("{}");
+  return modules::pulseaudio_text(connected().client, cfg, empty) == "off" &&
+         modules::pulseaudio_text(with(speakers, live_mic), cfg, empty) == "on 30";
+}
+static_assert(source_muted_format());
+
+// evidence: witnesses (no default sink: hidden)
+static_assert(modules::pulseaudio_text(pulse::Client{}, {}, *json::parse("{}")).empty());
 
 }  // namespace

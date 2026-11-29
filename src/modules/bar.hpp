@@ -18,6 +18,7 @@
 
 #include "config/bar.hpp"
 #include "config/map.hpp"
+#include "fd.hpp"
 #include "format.hpp"
 #include "layout.hpp"
 #include "modules/modules.hpp"
@@ -27,6 +28,8 @@
 #include "modules/power.hpp"
 #include "modules/system.hpp"
 #include "modules/network.hpp"
+#include "modules/pulseaudio.hpp"
+#include "pulse/client.hpp"
 #include "net/live.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
@@ -152,8 +155,18 @@ struct Network {
   std::time_t next_read = 0;
 };
 
+struct Pulseaudio {
+  Name name;
+  PulseaudioConfig cfg;
+  json::Value section;
+  Fd sock;  // invalid while disconnected; the loop retries at next_retry
+  pulse::Client client;
+  std::uint64_t shown = 0;  // the client revision last drawn
+  std::time_t next_retry = 0;
+};
+
 using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language, Battery, Backlight, Cpu, Memory,
-                            Thermometer, Network>;
+                            Thermometer, Network, Pulseaudio>;
 
 struct Bar {
   config::Bar settings;
@@ -195,7 +208,7 @@ template <class T>
   if (v && v->object())
     for (const auto& m : *v->object())
       if (!(m.key.starts_with("format-") || m.key.starts_with("tooltip-format-")) || m.key == "format-icons" ||
-          m.key == "format-time" || m.key == "format-eta")
+          m.key == "format-time" || m.key == "format-eta" || m.key == "format-source" || m.key == "format-source-muted")
         kept.push_back(m);
   const json::Value filtered{std::move(kept), v ? v->line : 1, v ? v->column : 1};
   return config::read<T>(filtered, key, warnings);
@@ -238,7 +251,8 @@ template <class T>
   for (const auto& m : *v->object()) {
     const bool is_format = m.key == "format" || m.key.starts_with("format-") || m.key == "tooltip-format" ||
                            m.key.starts_with("tooltip-format-");
-    if (!is_format || m.key == "format-icons" || m.key == "format-time" || m.key == "format-eta" || !m.value.string())
+    if (!is_format || m.key == "format-icons" || m.key == "format-time" || m.key == "format-eta" ||
+        m.key.starts_with("format-source") || !m.value.string())
       continue;
     auto t = templ(c, key, *m.value.string(), "", fields, false, also);
     if (!t) return config::Diagnostic{m.value.line, m.value.column, m.key + ": " + t.error().message};
@@ -351,6 +365,22 @@ template <class T>
         if (raw) m.section = *raw;
         bar.modules.push_back(std::move(m));
       }
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "pulseaudio") {
+      auto cfg = detail::section_with_state_formats<PulseaudioConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (auto e = detail::check_formats(c, key, pulseaudio_fields)) return std::unexpected{*e};
+      for (const auto* f : {&cfg->format_source, &cfg->format_source_muted})
+        if (auto t = detail::templ(c, key, *f, "{volume}%", std::span{source_fields}, false); !t) return std::unexpected{t.error()};
+      if (cfg->scroll_step && (*cfg->scroll_step < 1 || *cfg->scroll_step > 100))
+        return std::unexpected{detail::error_at(c, key, "scroll-step: expected 1 to 100")};
+      if (cfg->max_volume && (*cfg->max_volume < 1 || *cfg->max_volume > 1000))
+        return std::unexpected{detail::error_at(c, key, "max-volume: expected 1 to 1000")};
+      Pulseaudio m;
+      m.name = name, m.cfg = std::move(*cfg);
+      if (const auto* raw = c.section(key)) m.section = *raw;
+      bar.modules.push_back(std::move(m));
       return bar.modules.size() - 1;
     }
     if (name.kind == "network") {
@@ -542,6 +572,7 @@ inline void update_clock(Clock& c, std::time_t now) {
 struct Response {
   std::optional<std::string> command;
   bool rerun = false;
+  std::int32_t volume_step = 0;  // pulseaudio's own scroll: percent up (+) or down (-)
 };
 
 [[nodiscard]] inline Response respond(const Bar& bar, std::size_t i, wl::Input in) {
@@ -552,6 +583,16 @@ struct Response {
           return {};
         } else if constexpr (std::is_same_v<T, Workspaces>) {
           return {};  // a button click focuses its workspace; see the widget's workspace
+        } else if constexpr (std::is_same_v<T, Pulseaudio>) {
+          // Waybar changes the volume itself only when neither scroll command is set.
+          Response r{command_for(m.cfg, in), false, 0};
+          const bool scroll = in == wl::Input::scroll_up || in == wl::Input::scroll_down ||
+                              in == wl::Input::scroll_left || in == wl::Input::scroll_right;
+          if (scroll && !m.cfg.on_scroll_up && !m.cfg.on_scroll_down) {
+            const auto step = m.cfg.scroll_step.value_or(1);
+            r.volume_step = in == wl::Input::scroll_up || in == wl::Input::scroll_right ? step : -step;
+          }
+          return r;
         } else {
           Response r{command_for(m.cfg, in), false};
           if constexpr (std::is_same_v<T, Custom>) r.rerun = r.command.has_value() && m.cfg.exec_on_event;
@@ -622,6 +663,11 @@ struct Response {
             w.text = fit(m.reading ? temperature_text(*m.reading, m.cfg, m.section) : std::string{}, m.cfg);
             if (m.reading)
               if (const auto st = temperature_state(m.reading->c, m.cfg); !st.empty()) w.classes.emplace_back(st);
+          } else if constexpr (std::is_same_v<T, Pulseaudio>) {
+            w.element = "label";
+            w.text = fit(m.sock ? pulseaudio_text(m.client, m.cfg, m.section) : std::string{}, m.cfg);
+            if (m.sock)
+              for (auto& cls : pulseaudio_classes(m.client, m.cfg)) w.classes.push_back(std::move(cls));
           } else if constexpr (std::is_same_v<T, Network>) {
             w.element = "label";
             const auto& st = m.live->client.state();

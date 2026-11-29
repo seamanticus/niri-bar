@@ -16,6 +16,7 @@
 #include "modules/bar.hpp"
 #include "modules/modules.hpp"
 #include "modules/network.hpp"
+#include "modules/pulseaudio.hpp"
 #include "modules/system.hpp"
 #include "style/css.hpp"
 
@@ -246,7 +247,7 @@ constexpr std::string config_string() {
   return s;
 }
 
-// evidence: witnesses (every clock, custom, group, battery, backlight, cpu, memory, temperature and network section of the real config)
+// evidence: witnesses (every clock, custom, group, battery, backlight, cpu, memory, temperature, network and pulseaudio section of the real config)
 constexpr bool real_sections() {
   std::vector<config::Diagnostic> w;
   const auto text = config_string();
@@ -294,12 +295,18 @@ constexpr bool real_sections() {
       if (!n || modules::detail::check_formats(*c, s.key, modules::network_fields) || n->min_length != 16 || n->interval != 5)
         return false;
       ++system;
+    } else if (name.kind == "pulseaudio") {
+      auto p = modules::detail::section_with_state_formats<modules::PulseaudioConfig>(*c, s.key, w);
+      if (!p || modules::detail::check_formats(*c, s.key, modules::pulseaudio_fields) || p->scroll_step != 5 ||
+          p->max_volume != 200 || p->format_source != "" || !p->on_click)
+        return false;
+      ++system;
     } else if (name.kind == "group") {
       if (!config::read<modules::GroupConfig>(s.value, s.key, w)) return false;
     }
     if (fmt && !format::Template::parse(*fmt)) return false;
   }
-  return customs == 1 && power == 2 && system == 4 && w.empty();
+  return customs == 1 && power == 2 && system == 5 && w.empty();
 }
 static_assert(real_sections());
 
