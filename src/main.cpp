@@ -28,6 +28,7 @@
 #include "config/bar.hpp"
 #include "draw.hpp"
 #include "fd.hpp"
+#include "wall_clock.hpp"
 #include "file.hpp"
 #include "layout.hpp"
 #include "modules/bar.hpp"
@@ -246,7 +247,7 @@ int main(int argc, char** argv) {
                             bar->settings.layer}};
   wl.start();
 
-  std::time_t now = std::time(nullptr);
+  std::time_t now = wall_seconds();
   // Battery and backlight reread on the kernel's uevents; the socket is opened only if used.
   Fd uevents;
   for (auto& m : bar->modules) {
@@ -313,7 +314,7 @@ int main(int argc, char** argv) {
   // Opens, resizes or closes the tooltip for its current text.
   const auto show_tip = [&] {
     if (!tip || !tip->open) return;
-    tip->text = modules::tooltip_text(*bar, tip->module, wl.connector(tip->output), std::time(nullptr));
+    tip->text = modules::tooltip_text(*bar, tip->module, wl.connector(tip->output), wall_seconds());
     if (tip->text.empty()) {
       wl.hide_tooltip(tip->output);
       return;
@@ -378,7 +379,7 @@ int main(int argc, char** argv) {
     std::erase_if(shown, [&](const Shown& s) { return !wl.alive(s.output); });
 
     // One timer for everything: the next clock tick or interval run, whichever is first.
-    now = std::time(nullptr);
+    now = wall_seconds();
     std::time_t due = now + 3600;
     for (const auto& m : bar->modules) {
       if (const auto* c = std::get_if<modules::Clock>(&m)) due = std::min(due, c->seconds ? now + 1 : (now / 60 + 1) * 60);
@@ -504,7 +505,7 @@ int main(int argc, char** argv) {
         if (p->client.phase() == pulse::Phase::failed)
           std::println(stderr, "{}: protocol error: {}", p->name.id, p->client.error());
         p->sock = Fd{};
-        p->next_retry = std::time(nullptr) + 2;
+        p->next_retry = wall_seconds() + 2;
         stale = true;
       } else if (p->client.revision() != p->shown) {
         p->shown = p->client.revision();
@@ -546,7 +547,7 @@ int main(int argc, char** argv) {
         light = light || e->subsystem == "backlight";
         replugged = replugged || (e->subsystem == "power_supply" && e->action != "change");
       }
-      now = std::time(nullptr);
+      now = wall_seconds();
       for (auto& m : bar->modules) {
         if (auto* b = std::get_if<modules::Battery>(&m); b && power) {
           if (replugged) sys::locate(*b);
@@ -559,7 +560,7 @@ int main(int argc, char** argv) {
     if (fds[2].revents & POLLIN) {
       std::uint64_t expirations = 0;
       (void)::read(timer.get(), &expirations, sizeof expirations);  // ECANCELED after a clock change: recompute below
-      now = std::time(nullptr);
+      now = wall_seconds();
       for (auto& m : bar->modules) {
         if (auto* c = std::get_if<modules::Clock>(&m)) {
           const auto before = c->text;

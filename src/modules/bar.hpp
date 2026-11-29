@@ -19,6 +19,7 @@
 #include "config/bar.hpp"
 #include "config/map.hpp"
 #include "fd.hpp"
+#include "wall_clock.hpp"
 #include "format.hpp"
 #include "layout.hpp"
 #include "modules/modules.hpp"
@@ -543,7 +544,7 @@ inline void update_clock(Clock& c, std::time_t now) {
         if (f == "time") return time_text(b.info.seconds, b.time_fmt);
         if (f == "cycles") return *json::Number::make(b.info.cycles, 0);
         if (f == "timeTo") return time_to_text(b.info, b.time_fmt);
-        if (f == "eta") return eta_text(b.info.seconds, b.eta_fmt, std::time(nullptr));
+        if (f == "eta") return eta_text(b.info.seconds, b.eta_fmt, wall_seconds());
         if (f == "health") return b.info.health_tenths ? format::Arg{*json::Number::make(*b.info.health_tenths, -1)} : format::Arg{std::string{}};
         return *json::Number::make(b.info.capacity, 0);  // {} and {capacity}
       },
