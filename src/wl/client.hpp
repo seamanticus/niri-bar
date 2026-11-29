@@ -54,6 +54,7 @@ struct Target {
   std::size_t slot;
   bool new_pool;
   std::uint32_t scale120;  // buffer pixels per logical pixel, times 120
+  bool tooltip = false;    // the bar's tooltip popup rather than the bar
 };
 
 class Client {
@@ -103,24 +104,26 @@ class Client {
 
   // Redraw every bar, e.g. because what they show changed.
   constexpr void invalidate() {
-    for (auto& b : bars_) b.dirty = true;
+    for (auto& b : bars_) b.main.dirty = b.tip.dirty = true;
   }
 
-  // Bars that are configured, need a frame and have a buffer the compositor is not reading.
+  // Surfaces that are configured, need a frame and have a buffer the compositor is not reading.
   [[nodiscard]] constexpr std::vector<Target> targets() const {
     std::vector<Target> out;
-    for (const auto& b : bars_) {
-      if (!b.surface || !b.configured || !b.dirty) continue;
-      const auto w = pixels(b, b.width), h = pixels(b, b.height);
-      const bool new_pool = !b.buffer[0] || w != b.pool_w || h != b.pool_h;
-      std::size_t slot = 0;
-      if (!new_pool) {
-        while (slot < b.buffer.size() && b.busy[slot]) ++slot;
-        if (slot == b.buffer.size()) continue;  // both on screen; release() brings one back
+    for (const auto& b : bars_)
+      for (const bool tip : {false, true}) {
+        const Surf& f = tip ? b.tip : b.main;
+        if (!f.surface || !f.configured || !f.dirty) continue;
+        const auto w = pixels(b, f, f.width), h = pixels(b, f, f.height);
+        const bool new_pool = !f.buffer[0] || w != f.pool_w || h != f.pool_h;
+        std::size_t slot = 0;
+        if (!new_pool) {
+          while (slot < f.buffer.size() && f.busy[slot]) ++slot;
+          if (slot == f.buffer.size()) continue;  // both on screen; release() brings one back
+        }
+        const auto frame = std::size_t(w) * 4 * std::size_t(h);
+        out.push_back({b.output_name, w, h, w * 4, slot * frame, 2 * frame, slot, new_pool, b.scale120, tip});
       }
-      const auto frame = std::size_t(w) * 4 * std::size_t(h);
-      out.push_back({b.output_name, w, h, w * 4, slot * frame, 2 * frame, slot, new_pool, b.scale120});
-    }
     return out;
   }
 
@@ -128,15 +131,17 @@ class Client {
   // borrowed until the queued requests are sent.
   constexpr void present(const Target& t, int pool_fd) {
     Bar* b = find_bar(t.output);
-    if (!b || !b->surface) return;
+    if (!b) return;
+    Surf& f = t.tooltip ? b->tip : b->main;
+    if (!f.surface) return;
     if (t.new_pool) {
-      drop_buffers(*b);
+      drop_buffers(f);
       const auto pool = next_id_++;
       Request{shm_, msg::shm_create_pool}.new_id(pool).fd(pool_fd).i32(static_cast<std::int32_t>(t.pool_size)).into(out_);
-      for (std::size_t s = 0; s < b->buffer.size(); ++s) {
-        b->buffer[s] = add(Kind::buffer, b->output_name, s);
+      for (std::size_t s = 0; s < f.buffer.size(); ++s) {
+        f.buffer[s] = add(Kind::buffer, b->output_name, s + (t.tooltip ? f.buffer.size() : 0));
         Request{pool, msg::shm_pool_create_buffer}
-            .new_id(b->buffer[s])
+            .new_id(f.buffer[s])
             .i32(static_cast<std::int32_t>(s * std::size_t(t.stride) * std::size_t(t.height)))
             .i32(t.width)
             .i32(t.height)
@@ -145,17 +150,64 @@ class Client {
             .into(out_);
       }
       Request{pool, msg::shm_pool_destroy}.into(out_);  // the buffers keep the memory alive
-      b->pool_w = t.width, b->pool_h = t.height;
+      f.pool_w = t.width, f.pool_h = t.height;
     }
-    Request{b->surface, msg::surface_attach}.object(b->buffer[t.slot]).i32(0).i32(0).into(out_);
-    Request{b->surface, msg::surface_damage_buffer}.i32(0).i32(0).i32(t.width).i32(t.height).into(out_);
-    if (b->viewport)
-      Request{b->viewport, msg::viewport_set_destination}.i32(b->width).i32(b->height).into(out_);
+    Request{f.surface, msg::surface_attach}.object(f.buffer[t.slot]).i32(0).i32(0).into(out_);
+    Request{f.surface, msg::surface_damage_buffer}.i32(0).i32(0).i32(t.width).i32(t.height).into(out_);
+    if (f.viewport)
+      Request{f.viewport, msg::viewport_set_destination}.i32(f.width).i32(f.height).into(out_);
     else
-      Request{b->surface, msg::surface_set_buffer_scale}.i32(static_cast<std::int32_t>(b->scale120 / 120)).into(out_);
-    Request{b->surface, msg::surface_commit}.into(out_);
-    b->busy[t.slot] = true;
-    b->dirty = false;
+      Request{f.surface, msg::surface_set_buffer_scale}.i32(static_cast<std::int32_t>(b->scale120 / 120)).into(out_);
+    Request{f.surface, msg::surface_commit}.into(out_);
+    f.busy[t.slot] = true;
+    f.dirty = false;
+  }
+
+  // A tooltip below (or, on a bottom bar, above) the logical span [x, x + w) of the bar on
+  // output, sized width x height logical pixels; the compositor keeps it on screen. An open
+  // one is reused when its anchor and size are unchanged, else replaced.
+  constexpr void show_tooltip(std::uint32_t output, std::int32_t x, std::int32_t w, std::int32_t width,
+                              std::int32_t height) {
+    Bar* b = find_bar(output);
+    if (!b || !b->main.surface || !b->main.configured || !wm_base_ || width <= 0 || height <= 0) return;
+    const std::array<std::int32_t, 4> want{x, w, width, height};
+    if (b->tip.surface && b->tip_request == want) {
+      b->tip.dirty = true;
+      return;
+    }
+    hide_tooltip(output);
+    b->tip_request = want;
+    auto& f = b->tip;
+    f.surface = add(Kind::surface, output);
+    Request{compositor_, msg::compositor_create_surface}.new_id(f.surface).into(out_);
+    if (viewporter_ && b->main.viewport) {
+      f.viewport = next_id_++;
+      Request{viewporter_, msg::viewporter_get_viewport}.new_id(f.viewport).object(f.surface).into(out_);
+    }
+    b->xdg_surface = add(Kind::xdg_surface, output);
+    Request{wm_base_, msg::wm_base_get_xdg_surface}.new_id(b->xdg_surface).object(f.surface).into(out_);
+    const auto positioner = next_id_++;
+    Request{wm_base_, msg::wm_base_create_positioner}.new_id(positioner).into(out_);
+    Request{positioner, msg::positioner_set_size}.i32(width).i32(height).into(out_);
+    Request{positioner, msg::positioner_set_anchor_rect}.i32(x).i32(0).i32(std::max(1, w)).i32(b->main.height).into(out_);
+    constexpr std::uint32_t edge_top = 1, edge_bottom = 2, slide_x = 1, flip_y = 8;
+    Request{positioner, msg::positioner_set_anchor}.u32(opt_.bottom ? edge_top : edge_bottom).into(out_);
+    Request{positioner, msg::positioner_set_gravity}.u32(opt_.bottom ? edge_top : edge_bottom).into(out_);
+    Request{positioner, msg::positioner_set_constraint_adjustment}.u32(slide_x | flip_y).into(out_);
+    b->xdg_popup = add(Kind::popup, output);
+    Request{b->xdg_surface, msg::xdg_surface_get_popup}.new_id(b->xdg_popup).object(0).object(positioner).into(out_);
+    Request{b->main_layer, msg::layer_surface_get_popup}.object(b->xdg_popup).into(out_);
+    Request{positioner, msg::positioner_destroy}.into(out_);
+    f.width = width, f.height = height;
+    Request{f.surface, msg::surface_commit}.into(out_);  // no buffer: asks for the first configure
+  }
+
+  constexpr void hide_tooltip(std::uint32_t output) {
+    if (Bar* b = find_bar(output)) destroy_tooltip(*b);
+  }
+  [[nodiscard]] constexpr bool tooltip_shown(std::uint32_t output) const {
+    const Bar* b = find_bar(output);
+    return b && b->tip.surface;
   }
 
  private:
@@ -164,7 +216,7 @@ class Client {
   static constexpr std::uint32_t anchor_top = 1, anchor_bottom = 2, anchor_left = 4, anchor_right = 8;
 
   enum class Kind : std::uint8_t { registry, callback, global, output, surface, layer_surface, fractional, buffer, seat,
-                                   pointer };
+                                   pointer, wm_base, xdg_surface, popup };
 
   struct Object {
     std::uint32_t id;
@@ -173,16 +225,24 @@ class Client {
     std::size_t slot;      // buffers only
   };
 
-  struct Bar {
-    std::uint32_t output_name, output_id, output_version;
-    std::string connector;  // wl_output.name (v4), e.g. "eDP-1": what niri calls the output
-    std::uint32_t surface = 0, layer = 0, viewport = 0, fractional = 0;
+  // A surface the bar draws into: the bar itself or its tooltip popup.
+  struct Surf {
+    std::uint32_t surface = 0, viewport = 0;
     std::int32_t width = 0, height = 0;  // logical, from configure
-    std::uint32_t scale120 = 120;
     bool configured = false, dirty = true;
     std::int32_t pool_w = 0, pool_h = 0;
     std::array<std::uint32_t, 2> buffer{};
     std::array<bool, 2> busy{};
+  };
+
+  struct Bar {
+    std::uint32_t output_name = 0, output_id = 0, output_version = 0;
+    std::string connector;  // wl_output.name (v4), e.g. "eDP-1": what niri calls the output
+    std::uint32_t main_layer = 0, fractional = 0;
+    std::uint32_t scale120 = 120;
+    Surf main, tip;
+    std::uint32_t xdg_surface = 0, xdg_popup = 0;
+    std::array<std::int32_t, 4> tip_request{};  // x, w, width, height of the open tooltip
   };
 
   // Ids are never reused: a bar allocates a handful per resize, far below the 2^24 range.
@@ -208,8 +268,8 @@ class Client {
   }
 
   // Fractional scales go through a viewport, rounded half up as the protocol rounds sizes.
-  [[nodiscard]] static constexpr std::int32_t pixels(const Bar& b, std::int32_t logical) {
-    if (b.viewport) return static_cast<std::int32_t>((std::int64_t{logical} * b.scale120 + 60) / 120);
+  [[nodiscard]] static constexpr std::int32_t pixels(const Bar& b, const Surf& f, std::int32_t logical) {
+    if (f.viewport) return static_cast<std::int32_t>((std::int64_t{logical} * b.scale120 + 60) / 120);
     return logical * static_cast<std::int32_t>(b.scale120 / 120);
   }
 
@@ -225,46 +285,60 @@ class Client {
   }
 
   constexpr void create_surface(Bar& b) {
-    b.surface = add(Kind::surface, b.output_name);
-    Request{compositor_, msg::compositor_create_surface}.new_id(b.surface).into(out_);
+    b.main.surface = add(Kind::surface, b.output_name);
+    Request{compositor_, msg::compositor_create_surface}.new_id(b.main.surface).into(out_);
     if (fractional_ && viewporter_) {
       b.fractional = add(Kind::fractional, b.output_name);
-      Request{fractional_, msg::fractional_get_fractional_scale}.new_id(b.fractional).object(b.surface).into(out_);
-      b.viewport = next_id_++;  // receives no events
-      Request{viewporter_, msg::viewporter_get_viewport}.new_id(b.viewport).object(b.surface).into(out_);
+      Request{fractional_, msg::fractional_get_fractional_scale}.new_id(b.fractional).object(b.main.surface).into(out_);
+      b.main.viewport = next_id_++;  // receives no events
+      Request{viewporter_, msg::viewporter_get_viewport}.new_id(b.main.viewport).object(b.main.surface).into(out_);
     }
-    b.layer = add(Kind::layer_surface, b.output_name);
+    b.main_layer = add(Kind::layer_surface, b.output_name);
     Request{layer_shell_, msg::layer_shell_get_layer_surface}
-        .new_id(b.layer)
-        .object(b.surface)
+        .new_id(b.main_layer)
+        .object(b.main.surface)
         .object(b.output_id)
         .u32(static_cast<std::uint32_t>(opt_.layer))
         .string("niri-bar")
         .into(out_);
-    Request{b.layer, msg::layer_surface_set_size}.u32(0).u32(static_cast<std::uint32_t>(opt_.height)).into(out_);
-    Request{b.layer, msg::layer_surface_set_anchor}
+    Request{b.main_layer, msg::layer_surface_set_size}.u32(0).u32(static_cast<std::uint32_t>(opt_.height)).into(out_);
+    Request{b.main_layer, msg::layer_surface_set_anchor}
         .u32((opt_.bottom ? anchor_bottom : anchor_top) | anchor_left | anchor_right)
         .into(out_);
-    Request{b.layer, msg::layer_surface_set_exclusive_zone}.i32(opt_.exclusive ? opt_.height : 0).into(out_);
-    Request{b.surface, msg::surface_commit}.into(out_);  // no buffer: asks for the first configure
+    Request{b.main_layer, msg::layer_surface_set_exclusive_zone}.i32(opt_.exclusive ? opt_.height : 0).into(out_);
+    Request{b.main.surface, msg::surface_commit}.into(out_);  // no buffer: asks for the first configure
   }
 
-  constexpr void drop_buffers(Bar& b) {
-    for (auto& id : b.buffer) {
+  constexpr void drop_buffers(Surf& f) {
+    for (auto& id : f.buffer) {
       if (id) Request{id, msg::buffer_destroy}.into(out_), forget(id);
       id = 0;
     }
-    b.busy = {};
+    f.busy = {};
+    f.pool_w = f.pool_h = 0;
+  }
+
+  // Popup, then xdg_surface, then the surface: xdg-shell's required order.
+  constexpr void destroy_tooltip(Bar& b) {
+    if (b.xdg_popup) Request{b.xdg_popup, msg::popup_destroy}.into(out_), forget(b.xdg_popup);
+    if (b.xdg_surface) Request{b.xdg_surface, msg::xdg_surface_destroy}.into(out_), forget(b.xdg_surface);
+    drop_buffers(b.tip);
+    if (b.tip.viewport) Request{b.tip.viewport, msg::viewport_destroy}.into(out_);
+    if (b.tip.surface) Request{b.tip.surface, msg::surface_destroy}.into(out_), forget(b.tip.surface);
+    b.xdg_popup = b.xdg_surface = 0;
+    b.tip = {};
+    b.tip_request = {};
   }
 
   constexpr void destroy_surface(Bar& b) {
-    drop_buffers(b);
-    if (b.viewport) Request{b.viewport, msg::viewport_destroy}.into(out_);
+    destroy_tooltip(b);  // a popup cannot outlive its parent
+    drop_buffers(b.main);
+    if (b.main.viewport) Request{b.main.viewport, msg::viewport_destroy}.into(out_);
     if (b.fractional) Request{b.fractional, msg::fractional_scale_destroy}.into(out_), forget(b.fractional);
-    if (b.layer) Request{b.layer, msg::layer_surface_destroy}.into(out_), forget(b.layer);
-    if (b.surface) Request{b.surface, msg::surface_destroy}.into(out_), forget(b.surface);
-    b.surface = b.layer = b.viewport = b.fractional = 0;
-    b.configured = false;
+    if (b.main_layer) Request{b.main_layer, msg::layer_surface_destroy}.into(out_), forget(b.main_layer);
+    if (b.main.surface) Request{b.main.surface, msg::surface_destroy}.into(out_), forget(b.main.surface);
+    b.main = {};
+    b.main_layer = b.fractional = 0;
   }
 
   constexpr void remove_output(std::uint32_t name) {
@@ -293,6 +367,8 @@ class Client {
       viewporter_ = bind(*name, i, 1, Kind::global);
     } else if (i == "wp_fractional_scale_manager_v1" && !fractional_) {
       fractional_ = bind(*name, i, 1, Kind::global);
+    } else if (i == "xdg_wm_base" && !wm_base_) {
+      wm_base_ = bind(*name, i, 1, Kind::wm_base);
     } else if (i == "wp_cursor_shape_manager_v1" && !cursor_shape_) {
       cursor_shape_ = bind(*name, i, 1, Kind::global);
     } else if (i == "wl_seat" && !seat_) {
@@ -361,10 +437,10 @@ class Client {
           const auto w = a.u32();
           const auto h = a.u32();
           if (!serial || !w || !h || !a.done()) return fail("malformed zwlr_layer_surface_v1.configure");
-          Request{b->layer, msg::layer_surface_ack_configure}.u32(*serial).into(out_);
+          Request{b->main_layer, msg::layer_surface_ack_configure}.u32(*serial).into(out_);
           if (*w == 0 || *h == 0 || *w > 1 << 15 || *h > 1 << 15) return;  // anchored left and right: 0 is not expected
-          b->width = static_cast<std::int32_t>(*w), b->height = static_cast<std::int32_t>(*h);
-          b->configured = b->dirty = true;
+          b->main.width = static_cast<std::int32_t>(*w), b->main.height = static_cast<std::int32_t>(*h);
+          b->main.configured = b->main.dirty = true;
         } else if (e.opcode == msg::layer_surface_closed.opcode) {
           destroy_surface(*b);  // the compositor took it away; the output keeps no bar
         }
@@ -373,19 +449,50 @@ class Client {
         if (b && e.opcode == msg::fractional_scale_preferred_scale.opcode) {
           Args a{msg::fractional_scale_preferred_scale, e.args};
           const auto s = a.u32();
-          if (s && *s >= 120 / 4 && *s <= 120 * 16 && *s != b->scale120) b->scale120 = *s, b->dirty = true;
+          if (s && *s >= 120 / 4 && *s <= 120 * 16 && *s != b->scale120) b->scale120 = *s, b->main.dirty = b->tip.dirty = true;
         }
         return;
       case Kind::surface:
-        if (b && !b->fractional && e.opcode == msg::surface_preferred_buffer_scale.opcode) {
+        if (b && obj.id == b->main.surface && !b->fractional && e.opcode == msg::surface_preferred_buffer_scale.opcode) {
           Args a{msg::surface_preferred_buffer_scale, e.args};
           const auto s = a.i32();
           if (s && *s >= 1 && *s <= 16 && std::uint32_t(*s) * 120 != b->scale120)
-            b->scale120 = std::uint32_t(*s) * 120, b->dirty = true;
+            b->scale120 = std::uint32_t(*s) * 120, b->main.dirty = b->tip.dirty = true;
         }
         return;
       case Kind::buffer:
-        if (b && e.opcode == msg::buffer_release.opcode) b->busy[obj.slot] = false;
+        if (b && e.opcode == msg::buffer_release.opcode) {
+          auto& f = obj.slot >= 2 ? b->tip : b->main;
+          f.busy[obj.slot % 2] = false;
+        }
+        return;
+      case Kind::wm_base:
+        if (e.opcode == msg::wm_base_ping.opcode) {
+          Args a{msg::wm_base_ping, e.args};
+          if (const auto serial = a.u32()) Request{wm_base_, msg::wm_base_pong}.u32(*serial).into(out_);
+        }
+        return;
+      case Kind::xdg_surface:
+        if (b && e.opcode == msg::xdg_surface_configure.opcode) {
+          Args a{msg::xdg_surface_configure, e.args};
+          const auto serial = a.u32();
+          if (!serial) return fail("malformed xdg_surface.configure");
+          Request{b->xdg_surface, msg::xdg_surface_ack_configure}.u32(*serial).into(out_);
+          b->tip.configured = b->tip.dirty = true;
+        }
+        return;
+      case Kind::popup:
+        if (!b) return;
+        if (e.opcode == msg::popup_configure.opcode) {
+          Args a{msg::popup_configure, e.args};
+          (void)a.i32(), (void)a.i32();
+          const auto w = a.i32();
+          const auto h = a.i32();
+          // The compositor may shrink a popup that does not fit; the caller still draws at its size.
+          if (w && h && *w > 0 && *h > 0 && *w <= 1 << 15 && *h <= 1 << 15) b->tip.width = *w, b->tip.height = *h;
+        } else if (e.opcode == msg::popup_done.opcode) {
+          destroy_tooltip(*b);
+        }
         return;
       case Kind::seat:
         if (e.opcode == msg::seat_capabilities.opcode) {
@@ -410,7 +517,7 @@ class Client {
       case Kind::output:
         if (b && e.opcode == msg::output_name.opcode) {
           Args a{msg::output_name, e.args};
-          if (auto n = a.string(); n && *n != b->connector) b->connector = std::move(*n), b->dirty = true;
+          if (auto n = a.string(); n && *n != b->connector) b->connector = std::move(*n), b->main.dirty = true;
         }
         return;  // geometry and modes: not needed
       case Kind::global:
@@ -429,7 +536,7 @@ class Client {
   // The bar whose surface this is, if any.
   [[nodiscard]] constexpr std::optional<std::uint32_t> bar_of_surface(std::uint32_t surface) const {
     for (const auto& b : bars_)
-      if (b.surface == surface && surface != 0) return b.output_name;
+      if (b.main.surface == surface && surface != 0) return b.output_name;
     return std::nullopt;
   }
 
@@ -532,7 +639,7 @@ class Client {
   std::uint32_t next_id_ = display_id + 1;
   std::uint32_t registry_ = 0, sync_ = 0, compositor_ = 0, compositor_version_ = 0, shm_ = 0, layer_shell_ = 0,
                 viewporter_ = 0, fractional_ = 0, cursor_shape_ = 0, seat_ = 0, seat_name_ = 0, pointer_ = 0,
-                cursor_device_ = 0;
+                cursor_device_ = 0, wm_base_ = 0;
   std::optional<std::uint32_t> pointer_bar_;  // output name of the bar under the pointer
   std::int32_t pointer_x_ = 0;                // wl_fixed, surface-local
   Frame frame_;

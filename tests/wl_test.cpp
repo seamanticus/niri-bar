@@ -6,6 +6,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <initializer_list>
 #include <meta>
 #include <span>
 #include <string_view>
@@ -70,6 +71,12 @@ struct Ev {
     return h.args;
   }
 };
+
+constexpr Bytes cat(std::initializer_list<Bytes> parts) {
+  Bytes out;
+  for (const auto& p : parts) out.insert(out.end(), p.begin(), p.end());
+  return out;
+}
 
 struct Sent {
   std::uint32_t object;
@@ -325,5 +332,101 @@ constexpr bool foreign_surface() {
   return c.take_input().empty() && !c.hover();
 }
 static_assert(foreign_surface());
+
+// A bar with xdg_wm_base. ids: 2 registry, 3 sync, 4 compositor, 5 shm, 6 layer shell, 7 output,
+// 8 wm_base; bar 9 surface, 10 layer surface (configured 800 x 24); tooltip 11 surface,
+// 12 xdg_surface, 13 positioner, 14 popup.
+constexpr wl::Client with_popups() {
+  wl::Client c{wl::Options{}};
+  c.start();
+  Bytes g;
+  for (const auto& e : {Ev{}.u(1).s("wl_compositor").u(6).on(2, 0), Ev{}.u(2).s("wl_shm").u(1).on(2, 0),
+                        Ev{}.u(3).s("zwlr_layer_shell_v1").u(1).on(2, 0), Ev{}.u(4).s("wl_output").u(4).on(2, 0),
+                        Ev{}.u(5).s("xdg_wm_base").u(6).on(2, 0), Ev{}.u(0).on(3, 0), Ev{}.u(1).u(800).u(24).on(10, 0)})
+    g.insert(g.end(), e.begin(), e.end());
+  c.receive(g);
+  (void)c.take();
+  return c;
+}
+
+// evidence: witnesses (a tooltip: surface, xdg_surface, positioner below the anchor, popup on the layer
+// surface, the positioner destroyed, a bare commit; nothing drawn until configured)
+constexpr bool tooltip_created() {
+  auto c = with_popups();
+  c.show_tooltip(4, 100, 40, 200, 150);
+  const auto out = c.take();
+  const std::vector<Sent> want{{4, 0},  {8, 2},  {8, 1},  {13, 1}, {13, 2}, {13, 3}, {13, 4},
+                               {13, 5}, {12, 2}, {10, 5}, {13, 0}, {11, 6}};
+  const auto has = [&](const Bytes& m) { return std::ranges::search(out.bytes, m).begin() != out.bytes.end(); };
+  if (requests(out) != want || !has(Ev{}.u(200).u(150).on(13, 1)) || !has(Ev{}.u(100).u(0).u(40).u(24).on(13, 2)) ||
+      !has(Ev{}.u(2).on(13, 3)) || !has(Ev{}.u(1 | 8).on(13, 5)) || !has(Ev{}.u(14).u(0).u(13).on(12, 2)) ||
+      !has(Ev{}.u(14).on(10, 5)) || !c.tooltip_shown(4))
+    return false;
+  for (const auto& t : c.targets())
+    if (t.tooltip) return false;
+  c.receive(cat({Ev{}.u(0).u(0).i(210).i(150).on(14, 0), Ev{}.u(7).on(12, 0)}));
+  const auto acked = c.take();
+  const auto targets = c.targets();
+  return requests(acked) == std::vector<Sent>{{12, 4}} && std::ranges::any_of(targets, [](const wl::Target& t) {
+    return t.tooltip && t.width == 210 && t.height == 150 && t.new_pool;
+  });
+}
+static_assert(tooltip_created());
+
+// evidence: witnesses (same anchor and size: reused; a change: replaced, destroyed in xdg-shell's order)
+constexpr bool tooltip_replaced() {
+  auto c = with_popups();
+  c.show_tooltip(4, 100, 40, 200, 150);
+  (void)c.take();
+  c.show_tooltip(4, 100, 40, 200, 150);
+  if (!c.take().bytes.empty()) return false;
+  c.show_tooltip(4, 100, 40, 200, 170);
+  const auto r = requests(c.take());
+  return r.size() > 3 && r[0] == Sent{14, 0} && r[1] == Sent{12, 0} && r[2] == Sent{11, 0} && c.tooltip_shown(4);
+}
+static_assert(tooltip_replaced());
+
+// evidence: witnesses (popup_done and hide_tooltip close it; ping is answered with pong)
+constexpr bool tooltip_closed() {
+  auto c = with_popups();
+  c.show_tooltip(4, 0, 10, 50, 20);
+  (void)c.take();
+  c.receive(Ev{}.on(14, 1));
+  if (c.tooltip_shown(4) || requests(c.take()) != std::vector<Sent>{{14, 0}, {12, 0}, {11, 0}}) return false;
+  c.show_tooltip(4, 0, 10, 50, 20);
+  c.hide_tooltip(4);
+  c.receive(Ev{}.u(99).on(8, 0));
+  const auto out = c.take();
+  return !c.tooltip_shown(4) && std::ranges::search(out.bytes, Ev{}.u(99).on(8, 3)).begin() != out.bytes.end();
+}
+static_assert(tooltip_closed());
+
+// evidence: witnesses (no xdg_wm_base, or a bar not yet configured: no tooltip)
+constexpr bool tooltip_needs_shell() {
+  auto c = running();
+  c.show_tooltip(4, 0, 10, 50, 20);
+  auto d = with_popups();
+  d.show_tooltip(99, 0, 10, 50, 20);
+  return !c.tooltip_shown(4) && c.take().bytes.empty() && !d.tooltip_shown(99);
+}
+static_assert(tooltip_needs_shell());
+
+// evidence: witnesses (a tooltip buffer's release frees the tooltip's slot, not the bar's)
+constexpr bool tooltip_buffers() {
+  auto c = with_popups();
+  c.show_tooltip(4, 0, 10, 50, 20);
+  c.receive(cat({Ev{}.u(0).u(0).i(50).i(20).on(14, 0), Ev{}.u(1).on(12, 0)}));
+  (void)c.take();
+  for (const auto& t : c.targets()) c.present(t, 3);  // bar: pool 15, buffers 16 17; tooltip: pool 18, buffers 19 20
+  (void)c.take();
+  c.invalidate();
+  for (const auto& t : c.targets()) c.present(t, 3);  // both second slots now on screen
+  c.invalidate();
+  if (!c.targets().empty()) return false;
+  c.receive(Ev{}.on(19, 0));  // the tooltip's first buffer comes back
+  const auto t = c.targets();
+  return t.size() == 1 && t[0].tooltip && t[0].slot == 0;
+}
+static_assert(tooltip_buffers());
 
 }  // namespace
