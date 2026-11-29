@@ -32,6 +32,7 @@
 #include "modules/clock.hpp"
 #include "modules/network.hpp"
 #include "modules/pulseaudio.hpp"
+#include "modules/script.hpp"
 #include "pulse/client.hpp"
 #include "net/live.hpp"
 #include "niri/state.hpp"
@@ -57,16 +58,8 @@ struct Custom {
   Name name;
   CustomConfig cfg;
   format::Template fmt;
-  std::optional<Child> child;
-  LineBuffer lines;      // continuous mode
-  std::string collected;  // interval mode: everything the run printed
-  bool eof = false;
-  std::optional<int> status;  // exit status once reaped
-  std::time_t next_run = 0;   // interval mode
-  std::optional<Output> output;
-  bool failed = false;  // the last run exited non-zero: Waybar hides the module
-
-  [[nodiscard]] bool continuous() const { return !cfg.interval; }
+  Script script{std::nullopt, ReturnType::plain};
+  std::optional<Child> child;  // the process of the running script, while script.running()
 };
 
 struct Group {
@@ -448,6 +441,7 @@ template <class T>
       if (!t) return std::unexpected{t.error()};
       Custom m;
       m.name = name, m.cfg = std::move(*cfg), m.fmt = std::move(*t);
+      m.script = Script{m.cfg.interval, m.cfg.return_type.value_or(ReturnType::plain)};
       if (!m.cfg.exec) warnings.push_back(detail::error_at(c, key, "no \"exec\": the module shows nothing"));
       bar.modules.push_back(std::move(m));
       return bar.modules.size() - 1;
@@ -497,8 +491,8 @@ inline void update_clock(Clock& c, std::time_t now) {
 // The script's output through the module's format, as Waybar fills {}, {text}, {icon}, {alt}
 // and {percentage}. Hidden (empty) when the last run failed or printed nothing.
 [[nodiscard]] inline std::string custom_text(const Custom& m) {
-  if (m.failed || !m.output || m.output->text.empty()) return {};
-  const auto& o = *m.output;
+  if (m.script.failed() || !m.script.output() || m.script.output()->text.empty()) return {};
+  const auto& o = *m.script.output();
   std::vector<std::string> alts;
   if (!o.alt.empty()) alts.push_back(o.alt);
   const auto ic = icon(m.cfg.format_icons, o.percentage, alts);
@@ -686,8 +680,8 @@ struct Response {
             return (clock_tooltip(*m.tooltip_fmt, m.calendar, m.view, today,
                                                 [&](const std::string& spec) { return strftime_local(spec, now); }));
           } else if constexpr (std::is_same_v<T, Custom>) {
-            if (m.failed || !m.output) return {};
-            const auto& o = *m.output;
+            if (m.script.failed() || !m.script.output()) return {};
+            const auto& o = *m.script.output();
             if (const auto* tf = m.cfg.tooltip_format.string()) {
               const auto t = format::Template::parse(*tf);
               if (!t) return {};
@@ -815,8 +809,8 @@ struct Response {
           } else {
             w.element = "label";
             set_label(w, custom_text(m), m.cfg);
-            if (m.output)
-              for (const auto& cls : m.output->classes) w.classes.push_back(cls);
+            if (m.script.output())
+              for (const auto& cls : m.script.output()->classes) w.classes.push_back(cls);
           }
           return w;
         },

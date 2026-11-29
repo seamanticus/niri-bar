@@ -28,6 +28,7 @@ struct Widget {
   bool hidden = false;  // a label with empty text, a box whose children are all hidden
   std::optional<std::size_t> module;  // the module this widget draws, for clicks
   std::optional<std::uint64_t> workspace;  // a niri workspace button: the workspace a click focuses
+  bool hover = false;  // under the pointer, or holding the widget that is: matches :hover
 
   style::Style style;
   std::int32_t x = 0, width = 0;  // outer box, bar-relative logical pixels
@@ -36,9 +37,25 @@ struct Widget {
 };
 
 [[nodiscard]] constexpr style::Node node_of(const Widget& w) {
-  style::Node n{w.element, w.id, {}};
+  style::Node n{w.element, w.id, {}, w.hover};
   for (const auto& c : w.classes) n.classes.push_back(c);
   return n;
+}
+
+// What the pointer is on, identified so it can be found again in a newly built tree.
+struct Hovered {
+  std::size_t module;
+  std::optional<std::uint64_t> workspace;
+  friend constexpr bool operator==(const Hovered&, const Hovered&) = default;
+};
+
+// Sets hover on the innermost widget drawing h and on each widget around it, as GTK's :hover
+// holds for a widget and its ancestors. Returns whether h was found under w.
+constexpr bool mark_hover(Widget& w, const Hovered& h) {
+  for (auto& c : w.children)
+    if (mark_hover(c, h)) return w.hover = true;
+  if (w.module == h.module && w.workspace == h.workspace) return w.hover = true;
+  return false;
 }
 
 // Computes every widget's style from the root down.

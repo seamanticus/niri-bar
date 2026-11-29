@@ -1,6 +1,6 @@
 // niri-bar: a status bar for niri.
 //   niri-bar [-c CONFIG] [-s STYLE]
-// Defaults: $XDG_CONFIG_HOME/niri-bar/config and style.css (~/.config/niri-bar/...).
+// Defaults: $XDG_CONFIG_HOME/niri-bar/config (or config.jsonc) and style.css (~/.config/niri-bar/...).
 
 #include <poll.h>
 #include <signal.h>
@@ -12,12 +12,12 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <clocale>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <optional>
-#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,6 +27,7 @@
 
 #include "config/bar.hpp"
 #include "draw.hpp"
+#include "eprint.hpp"
 #include "fd.hpp"
 #include "wall_clock.hpp"
 #include "file.hpp"
@@ -57,7 +58,7 @@ void connect_pulse(modules::Pulseaudio& m, std::time_t now, bool report_failure)
   m.sock = pulse::connect_server(path);
   if (m.sock && pulse::send_all(m.sock.get(), m.client.start(pulse::cookie()))) return;
   if (report_failure)
-    std::println(stderr, "{}: cannot connect to {}: retrying every 10 s", m.name.id, path.empty() ? "pulse (no XDG_RUNTIME_DIR)" : path);
+    eprintln("{}: cannot connect to {}: retrying every 10 s", m.name.id, path.empty() ? "pulse (no XDG_RUNTIME_DIR)" : path);
   m.sock = Fd{};
   m.next_retry = now + 10;
 }
@@ -70,89 +71,57 @@ std::string config_dir() {
 
 
 void report(const std::string& path, const config::Diagnostic& d, std::string_view kind) {
-  std::println(stderr, "{}:{}:{}: {}: {}", path, d.line, d.column, kind, d.message);
+  eprintln("{}:{}:{}: {}: {}", path, d.line, d.column, kind, d.message);
 }
 
-// Runs an interval script once, unless the previous run is still going.
-void run(modules::Custom& m) {
-  if (m.child || !m.cfg.exec) return;
-  m.collected.clear();
-  m.eof = false;
-  m.status.reset();
+// Carries out what the script's state machine asked for.
+void act(modules::Custom& m, modules::Action a, std::time_t now) {
+  if (a == modules::Action::none || !m.cfg.exec) return;
+  if (a == modules::Action::restart) m.child.reset(), m.script.abandon();  // stops the whole process group
   m.child = Child::spawn(*m.cfg.exec);
-  if (!m.child) m.failed = true;
-}
-
-// Starts (or restarts) a continuous script.
-void start(modules::Custom& m) {
-  if (!m.cfg.exec) return;
-  m.child.reset();
-  m.lines = modules::LineBuffer{};
-  m.eof = false;
-  m.status.reset();
-  m.child = Child::spawn(*m.cfg.exec);
-  if (!m.child) m.failed = true;
-}
-
-// Interval mode finishes once the output is closed and the process reaped, in either order.
-// Returns whether the module changed.
-bool finish_if_done(modules::Custom& m) {
-  if (!m.child || !m.eof || !m.status) return false;
-  const int status = *m.status;
-  m.child.reset();
-  if (m.continuous()) {
-    m.failed = status != 0;
-    return m.failed;
-  }
-  m.failed = status != 0;
-  m.output = m.cfg.return_type == modules::ReturnType::json ? modules::parse_json_output(m.collected)
-                                                            : std::optional{modules::parse_plain_output(m.collected)};
-  return true;
+  m.script.spawned(m.child.has_value(), now);
 }
 
 // Reads what the script printed so far; returns whether the module changed.
 bool drain(modules::Custom& m) {
   bool changed = false;
   std::array<char, 4096> buf{};
-  for (;;) {
+  while (m.child && m.child->out() >= 0) {
     const auto n = ::read(m.child->out(), buf.data(), buf.size());
     if (n < 0 && errno == EINTR) continue;
     if (n < 0) break;  // EAGAIN: wait for more
     if (n == 0) {
-      m.eof = true;
       m.child->close_out();
+      changed = m.script.closed() || changed;
       break;
     }
-    const std::string_view data{buf.data(), static_cast<std::size_t>(n)};
-    if (m.continuous()) {
-      for (const auto& line : m.lines.feed(data)) {
-        auto out = m.cfg.return_type == modules::ReturnType::json ? modules::parse_json_output(line)
-                                                                  : std::optional{modules::parse_plain_output(line)};
-        if (out) m.output = std::move(out), m.failed = false, changed = true;
-      }
-    } else if (m.collected.size() < 1024 * 1024) {
-      m.collected += data;
-    }
+    changed = m.script.printed({buf.data(), static_cast<std::size_t>(n)}) || changed;
   }
-  return finish_if_done(m) || changed;
+  if (!m.script.running()) m.child.reset();
+  return changed;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
+  // Only time names follow the locale (%a, %b in the clock); numbers stay C so output is stable.
+  std::setlocale(LC_TIME, "");
+  // config wins over config.jsonc (the name editors lint as JSONC) when both exist.
   std::string config_path = config_dir() + "/config", style_path = config_dir() + "/style.css";
+  if (::access(config_path.c_str(), F_OK) != 0 && ::access((config_path + ".jsonc").c_str(), F_OK) == 0)
+    config_path += ".jsonc";
   for (int i = 1; i < argc; ++i) {
     const std::string_view a = argv[i];
     if ((a == "-c" || a == "-s") && i + 1 < argc) (a == "-c" ? config_path : style_path) = argv[++i];
     else {
-      std::println(stderr, "usage: {} [-c CONFIG] [-s STYLE]", argv[0]);
+      eprintln("usage: {} [-c CONFIG] [-s STYLE]", argv[0]);
       return 2;
     }
   }
 
   const auto config_text = read_text(config_path);
   if (!config_text) {
-    std::println(stderr, "cannot read {}: {}", config_path, std::strerror(errno));
+    eprintln("cannot read {}: {}", config_path, std::strerror(errno));
     return 1;
   }
   std::vector<config::Diagnostic> warnings;
@@ -170,7 +139,7 @@ int main(int argc, char** argv) {
 
   warnings.clear();
   const auto style_text = read_text(style_path);
-  if (!style_text) std::println(stderr, "cannot read {}: {}; drawing unstyled", style_path, std::strerror(errno));
+  if (!style_text) eprintln("cannot read {}: {}; drawing unstyled", style_path, std::strerror(errno));
   auto user_sheet = style::parse(style_text.value_or(""), warnings);
   if (!user_sheet) {
     report(style_path, user_sheet.error(), "error");
@@ -193,12 +162,16 @@ int main(int argc, char** argv) {
   for (int s = SIGRTMIN; s <= SIGRTMAX; ++s) ::sigaddset(&signals, s);
   ::sigprocmask(SIG_BLOCK, &signals, nullptr);
   ::signal(SIGPIPE, SIG_IGN);
+  // Waybar toggles and reloads on these; a `pkill -USR1` carried over from it must not kill us.
+  ::signal(SIGUSR1, SIG_IGN);
+  ::signal(SIGUSR2, SIG_IGN);
   const Fd sigfd{::signalfd(-1, &signals, SFD_CLOEXEC | SFD_NONBLOCK)};
   const Fd timer{::timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK)};
   // Armed only while the pointer rests on a module: the tooltip's delay.
   const Fd hover_timer{::timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)};
-  if (!sigfd || !timer || !hover_timer) {
-    std::println(stderr, "cannot create the signal or timer fd: {}", std::strerror(errno));
+  const Fd interval_timer{::timerfd_create(CLOCK_BOOTTIME, TFD_CLOEXEC | TFD_NONBLOCK)};
+  if (!sigfd || !timer || !hover_timer || !interval_timer) {
+    eprintln("cannot create the signal or timer fd: {}", std::strerror(errno));
     return 1;
   }
 
@@ -211,7 +184,7 @@ int main(int argc, char** argv) {
         auto layouts = niri::parse_registry(*xml);
         bar->xkb.insert(bar->xkb.end(), layouts.begin(), layouts.end());
       }
-    if (bar->xkb.empty()) std::println(stderr, "cannot read {}evdev.xml: niri/language shows layouts by full name", dir);
+    if (bar->xkb.empty()) eprintln("cannot read {}evdev.xml: niri/language shows layouts by full name", dir);
   }
 
   // niri's event stream. Without it the niri modules stay empty and the rest still works.
@@ -220,13 +193,17 @@ int main(int argc, char** argv) {
   if (bar->uses_niri()) {
     niri_events = niri::connect();
     if (!niri_events || !niri::send_line(niri_events.get(), R"("EventStream")")) {
-      std::println(stderr, "cannot reach niri at $NIRI_SOCKET: the niri modules stay empty");
+      eprintln("cannot reach niri at $NIRI_SOCKET: the niri modules stay empty");
       niri_events = Fd{};
     }
   }
 
-  const auto styled_tree = [&](std::string_view output) {
-    auto root = modules::tree(*bar, output);
+  // The widget under the pointer, by output; it only changes what is drawn if a rule uses :hover.
+  std::optional<std::pair<std::uint32_t, layout::Hovered>> hovered;
+  const bool hover_styles = sheet->uses_hover();
+  const auto styled_tree = [&](std::string_view connector, std::optional<std::uint32_t> output = std::nullopt) {
+    auto root = modules::tree(*bar, connector);
+    if (hovered && output == hovered->first) (void)layout::mark_hover(root, hovered->second);
     std::vector<style::Node> path;
     layout::cascade(*sheet, root, path);
     return root;
@@ -240,20 +217,21 @@ int main(int argc, char** argv) {
 
   const Fd sock = wl::connect_display();
   if (!sock) {
-    std::println(stderr, "cannot connect to the Wayland display: {}", std::strerror(errno));
+    eprintln("cannot connect to the Wayland display: {}", std::strerror(errno));
     return 1;
   }
   wl::Client wl{wl::Options{height, bar->settings.exclusive, bar->settings.position == config::Position::bottom,
                             bar->settings.layer}};
   wl.start();
 
-  std::time_t now = wall_seconds();
+  // Intervals count on the boot clock (see boot_seconds); only the clock module reads the wall.
+  std::time_t now = boot_seconds();
   // Battery and backlight reread on the kernel's uevents; the socket is opened only if used.
   Fd uevents;
   for (auto& m : bar->modules) {
     if (auto* b = std::get_if<modules::Battery>(&m)) {
       sys::locate(*b);
-      if (!b->dir) std::println(stderr, "{}: no battery{}", b->name.id, b->cfg.bat ? " named " + *b->cfg.bat : std::string{});
+      if (!b->dir) eprintln("{}: no battery{}", b->name.id, b->cfg.bat ? " named " + *b->cfg.bat : std::string{});
       (void)sys::refresh(*b, now);
     }
     if (auto* b = std::get_if<modules::Backlight>(&m)) (void)sys::refresh(*b, now);
@@ -264,28 +242,25 @@ int main(int argc, char** argv) {
     if (auto* x = std::get_if<modules::Memory>(&m)) (void)sys::refresh(*x, now);
     if (auto* p = std::get_if<modules::Pulseaudio>(&m)) connect_pulse(*p, now, true);
     if (auto* n = std::get_if<modules::Network>(&m)) {
-      if (!n->live->open()) std::println(stderr, "{}: cannot open rtnetlink: {}", n->name.id, std::strerror(errno));
-      else if (!n->live->genl) std::println(stderr, "{}: no nl80211: wifi details stay empty", n->name.id);
+      if (!n->live->open()) eprintln("{}: cannot open rtnetlink: {}", n->name.id, std::strerror(errno));
+      else if (!n->live->genl) eprintln("{}: no nl80211: wifi details stay empty", n->name.id);
       n->live->sample();
       n->next_read = now + n->cfg.interval.value_or(60);
     }
     if (auto* t = std::get_if<modules::Thermometer>(&m)) {
       sys::locate(*t);
-      if (!t->path) std::println(stderr, "{}: no temperature source matches the config", t->name.id);
+      if (!t->path) eprintln("{}: no temperature source matches the config", t->name.id);
       (void)sys::refresh(*t, now);
-      if (t->path && !t->reading) std::println(stderr, "{}: cannot read {}", t->name.id, *t->path);
+      if (t->path && !t->reading) eprintln("{}: cannot read {}", t->name.id, *t->path);
     }
     if ((std::holds_alternative<modules::Battery>(m) || std::holds_alternative<modules::Backlight>(m)) && !uevents) {
       uevents = sys::uevent_socket();
-      if (!uevents) std::println(stderr, "cannot listen for kernel uevents: battery and backlight update on their interval only");
+      if (!uevents) eprintln("cannot listen for kernel uevents: battery and backlight update on their interval only");
     }
   }
   for (auto& m : bar->modules) {
-    if (auto* c = std::get_if<modules::Clock>(&m)) modules::update_clock(*c, now);
-    if (auto* c = std::get_if<modules::Custom>(&m)) {
-      if (c->continuous()) start(*c);
-      else run(*c), c->next_run = now + *c->cfg.interval;
-    }
+    if (auto* c = std::get_if<modules::Clock>(&m)) modules::update_clock(*c, wall_seconds());
+    if (auto* c = std::get_if<modules::Custom>(&m)) act(*c, c->script.begin(now), now);
   }
 
   std::vector<wl::Pool> pools;
@@ -328,13 +303,19 @@ int main(int argc, char** argv) {
   // Follows the pointer: a new module restarts the delay, leaving a module closes its tooltip.
   const auto follow_hover = [&] {
     std::optional<Tip> next;
+    std::optional<std::pair<std::uint32_t, layout::Hovered>> now_hovered;
     if (const auto h = wl.hover())
       if (const auto s = std::ranges::find(shown, h->output, &Shown::output); s != shown.end())
         if (const auto* w = layout::hit_widget(s->root, draw::px(h->x, s->scale120)); w && w->module) {
           const auto logical = [&](std::int32_t v) { return static_cast<std::int32_t>(std::int64_t{v} * 120 / s->scale120); };
           next = Tip{h->output, *w->module, logical(w->x + w->style.margin.left),
                      logical(w->width - w->style.margin.left - w->style.margin.right), {}, false};
+          now_hovered = {h->output, layout::Hovered{*w->module, w->workspace}};
         }
+    if (now_hovered != hovered) {
+      hovered = now_hovered;
+      if (hover_styles) stale = true;  // :hover rules restyle what moved under the pointer
+    }
     if (next && tip && next->output == tip->output && next->module == tip->module) return;
     if (tip) wl.hide_tooltip(tip->output);
     tip = std::move(next);
@@ -346,17 +327,21 @@ int main(int argc, char** argv) {
       stale = false;
       // Only bars whose content differs from what they show; a configure or new output marks its own.
       for (const auto& s : shown)
-        if (styled_tree(wl.connector(s.output)) != s.styled) wl.invalidate(s.output);
+        if (styled_tree(wl.connector(s.output), s.output) != s.styled) wl.invalidate(s.output);
       show_tip();  // a changed module changes its tooltip too
     }
+    bool redrew_bar = false;
     for (const auto& t : wl.targets()) {
       const auto same = [&](const wl::Pool& p) { return p.output == t.output && p.tooltip == t.tooltip; };
       if (t.new_pool) {
         std::erase_if(pools, same);
         auto p = wl::make_pool(t.output, t.pool_size);
         if (!p) {
-          std::println(stderr, "cannot allocate {} bytes of shared memory", t.pool_size);
-          return 1;
+          eprintln("cannot allocate {} bytes of shared memory", t.pool_size);
+          if (!t.tooltip) return 1;
+          wl.hide_tooltip(t.output);  // the bar goes on without it; the next hover tries again
+          if (tip) tip->open = false;
+          continue;
         }
         p->tooltip = t.tooltip;
         pools.push_back(std::move(*p));
@@ -369,26 +354,32 @@ int main(int argc, char** argv) {
         draw::draw_tooltip(canvas, tip && tip->output == t.output ? std::string_view{tip->text} : std::string_view{}, tip_style,
                            t.scale120, fonts);
       } else {
-        auto styled = styled_tree(wl.connector(t.output));
+        auto styled = styled_tree(wl.connector(t.output), t.output);
         auto laid_out = draw::frame(canvas, styled, t.scale120, bar->settings.spacing, bar->settings.fixed_center, fonts);
         std::erase_if(shown, [&](const Shown& s) { return s.output == t.output; });
         shown.push_back({t.output, t.scale120, std::move(laid_out), std::move(styled)});
+        redrew_bar = true;
       }
       wl.present(t, pool->fd.get());
     }
+    // The layout may have moved under a resting pointer: the tooltip follows what is now there.
+    if (redrew_bar) follow_hover();
     if (!wl::flush(sock.get(), wl.take())) {
-      std::println(stderr, "lost the Wayland connection");
+      eprintln("lost the Wayland connection");
       return 1;
     }
     std::erase_if(pools, [&](const wl::Pool& p) { return !wl.alive(p.output) || (p.tooltip && !wl.tooltip_shown(p.output)); });
     std::erase_if(shown, [&](const Shown& s) { return !wl.alive(s.output); });
 
-    // One timer for everything: the next clock tick or interval run, whichever is first.
-    now = wall_seconds();
+    // Two timers: the clock's tick on the wall clock (a clock change cancels it, so the tick
+    // follows), and every interval on the boot clock, which never jumps.
+    const std::time_t wall = wall_seconds();
+    std::time_t tick = wall + 3600;
+    now = boot_seconds();
     std::time_t due = now + 3600;
     for (const auto& m : bar->modules) {
-      if (const auto* c = std::get_if<modules::Clock>(&m)) due = std::min(due, c->seconds ? now + 1 : (now / 60 + 1) * 60);
-      if (const auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous()) due = std::min(due, c->next_run);
+      if (const auto* c = std::get_if<modules::Clock>(&m)) tick = std::min(tick, c->seconds ? wall + 1 : (wall / 60 + 1) * 60);
+      if (const auto* c = std::get_if<modules::Custom>(&m)) due = std::min(due, c->script.due().value_or(due));
       if (const auto* b = std::get_if<modules::Battery>(&m)) due = std::min(due, b->next_read);
       if (const auto* x = std::get_if<modules::Cpu>(&m)) due = std::min(due, x->next_read);
       if (const auto* x = std::get_if<modules::Memory>(&m)) due = std::min(due, x->next_read);
@@ -397,11 +388,14 @@ int main(int argc, char** argv) {
       if (const auto* x = std::get_if<modules::Pulseaudio>(&m); x && !x->sock) due = std::min(due, x->next_retry);
       if (const auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read) due = std::min(due, b->next_read);
     }
-    const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
-    ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at, nullptr);
+    const itimerspec at_tick{{0, 0}, {std::max(tick, wall + 1), 0}};
+    ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at_tick, nullptr);
+    const itimerspec at_due{{0, 0}, {std::max(due, now + 1), 0}};
+    ::timerfd_settime(interval_timer.get(), TFD_TIMER_ABSTIME, &at_due, nullptr);
 
     std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0},
-                            {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}, {hover_timer.get(), POLLIN, 0}};
+                            {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}, {hover_timer.get(), POLLIN, 0},
+                            {interval_timer.get(), POLLIN, 0}};
     std::vector<std::size_t> owners;
     // Network sockets come after the scripts' pipes; each entry: (module, is_genl).
     std::vector<std::pair<std::size_t, bool>> net_owners;
@@ -421,19 +415,19 @@ int main(int argc, char** argv) {
       }
     if (::poll(fds.data(), fds.size(), -1) < 0) {
       if (errno == EINTR) continue;
-      std::println(stderr, "poll: {}", std::strerror(errno));
+      eprintln("poll: {}", std::strerror(errno));
       return 1;
     }
 
     if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
       const auto n = ::recv(sock.get(), buf.data(), buf.size(), MSG_DONTWAIT);
       if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
-        std::println(stderr, "the compositor closed the connection");
+        eprintln("the compositor closed the connection");
         return 1;
       }
       if (n > 0) wl.receive(std::span{buf}.first(static_cast<std::size_t>(n)));
       if (wl.phase() == wl::Phase::failed) {
-        std::println(stderr, "{}", wl.error());
+        eprintln("{}", wl.error());
         return 1;
       }
       follow_hover();
@@ -452,31 +446,28 @@ int main(int argc, char** argv) {
                               in.input == wl::Input::right || in.input == wl::Input::back ||
                               in.input == wl::Input::forward;
           if (button && !niri::act(niri::focus_workspace(*hit->workspace)))
-            std::println(stderr, "cannot reach niri to focus a workspace");
+            eprintln("cannot reach niri to focus a workspace");
           continue;
         }
         const auto module = hit->module;
         const auto r = modules::respond(*bar, *module, in.input);
         if (press && !r.clock_action.empty() && tip) tip->open = true;  // the clock's actions act on its tooltip
-        if (r.command && !launch(*r.command)) std::println(stderr, "cannot run: {}", *r.command);
+        if (r.command && !launch(*r.command)) eprintln("cannot run: {}", *r.command);
         if (!r.clock_action.empty())
           if (auto* c = std::get_if<modules::Clock>(&bar->modules[*module]);
               c && modules::clock_action(r.clock_action, c->view, c->on_scroll))
             stale = true;  // the calendar in its tooltip changed
         if (r.volume_step != 0)
-          if (auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[*module]); p && p->sock)
-            (void)pulse::send_all(p->sock.get(), p->client.scroll(r.volume_step, p->cfg.max_volume.value_or(100)));
-        if (r.rerun) {
-          if (auto* c = std::get_if<modules::Custom>(&bar->modules[*module])) {
-            if (c->continuous()) start(*c);
-            else run(*c);
-          }
-        }
+          if (auto* p = std::get_if<modules::Pulseaudio>(&bar->modules[*module]); p && p->sock &&
+              !pulse::send_all(p->sock.get(), p->client.scroll(r.volume_step, p->cfg.max_volume.value_or(100))))
+            p->sock = Fd{}, p->next_retry = boot_seconds() + 2, stale = true;  // a partial request leaves the stream unusable
+        if (r.rerun)
+          if (auto* c = std::get_if<modules::Custom>(&bar->modules[*module])) act(*c, c->script.rerun(), boot_seconds());
       }
     }
 
     for (std::size_t k = 0; k < owners.size(); ++k)
-      if (fds[6 + k].revents & (POLLIN | POLLHUP | POLLERR))
+      if (fds[7 + k].revents & (POLLIN | POLLHUP | POLLERR))
         if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) stale = true;
 
     if (fds[3].revents & (POLLIN | POLLHUP | POLLERR)) {
@@ -486,7 +477,7 @@ int main(int argc, char** argv) {
         if (n < 0 && errno == EINTR) continue;
         if (n < 0 && errno == EAGAIN) break;
         if (n <= 0) {
-          std::println(stderr, "niri closed its event stream: the niri modules stop updating");
+          eprintln("niri closed its event stream: the niri modules stop updating");
           niri_events = Fd{};
           break;
         }
@@ -508,9 +499,9 @@ int main(int argc, char** argv) {
       if (lost) {
         // pipewire-pulse restarting closes the socket: hide, and come back when it does.
         if (p->client.phase() == pulse::Phase::failed)
-          std::println(stderr, "{}: protocol error: {}", p->name.id, p->client.error());
+          eprintln("{}: protocol error: {}", p->name.id, p->client.error());
         p->sock = Fd{};
-        p->next_retry = wall_seconds() + 2;
+        p->next_retry = boot_seconds() + 2;
         stale = true;
       } else if (p->client.revision() != p->shown) {
         p->shown = p->client.revision();
@@ -541,10 +532,12 @@ int main(int argc, char** argv) {
 
     if (fds[4].revents & POLLIN) {
       std::array<char, 8192> msg{};
-      bool power = false, light = false, replugged = false;
+      bool power = false, light = false, replugged = false, overrun = false;
       for (;;) {
         const auto n = ::recv(uevents.get(), msg.data(), msg.size(), MSG_DONTWAIT);
         if (n < 0 && errno == EINTR) continue;
+        // Dropped events (ENOBUFS) may have been either kind: reread both.
+        if (n < 0 && errno == ENOBUFS) overrun = true;
         if (n <= 0) break;
         const auto e = sys::parse_uevent({msg.data(), static_cast<std::size_t>(n)});
         if (!e) continue;
@@ -552,7 +545,8 @@ int main(int argc, char** argv) {
         light = light || e->subsystem == "backlight";
         replugged = replugged || (e->subsystem == "power_supply" && e->action != "change");
       }
-      now = wall_seconds();
+      power = power || overrun, light = light || overrun, replugged = replugged || overrun;
+      now = boot_seconds();
       for (auto& m : bar->modules) {
         if (auto* b = std::get_if<modules::Battery>(&m); b && power) {
           if (replugged) sys::locate(*b);
@@ -564,14 +558,23 @@ int main(int argc, char** argv) {
 
     if (fds[2].revents & POLLIN) {
       std::uint64_t expirations = 0;
-      (void)::read(timer.get(), &expirations, sizeof expirations);  // ECANCELED after a clock change: recompute below
-      now = wall_seconds();
+      (void)::read(timer.get(), &expirations, sizeof expirations);  // ECANCELED after a clock change: re-armed below
+      ::tzset();  // localtime_r keeps the zone it first read; a timezone change takes effect here
+      const std::time_t wall_now = wall_seconds();
       for (auto& m : bar->modules) {
         if (auto* c = std::get_if<modules::Clock>(&m)) {
           const auto before = c->text;
-          modules::update_clock(*c, now);
+          modules::update_clock(*c, wall_now);
           if (c->text != before) stale = true;
         }
+      }
+    }
+
+    if (fds[6].revents & POLLIN) {
+      std::uint64_t expirations = 0;
+      (void)::read(interval_timer.get(), &expirations, sizeof expirations);
+      now = boot_seconds();
+      for (auto& m : bar->modules) {
         if (auto* b = std::get_if<modules::Battery>(&m); b && b->next_read <= now && sys::refresh(*b, now)) stale = true;
         if (auto* x = std::get_if<modules::Cpu>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
         if (auto* x = std::get_if<modules::Memory>(&m); x && x->next_read <= now && sys::refresh(*x, now)) stale = true;
@@ -584,10 +587,7 @@ int main(int argc, char** argv) {
         }
         if (auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read && b->next_read <= now && sys::refresh(*b, now))
           stale = true;
-        if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {
-          run(*c);
-          c->next_run = now + *c->cfg.interval;
-        }
+        if (auto* c = std::get_if<modules::Custom>(&m)) act(*c, c->script.tick(now), now);
       }
     }
 
@@ -604,18 +604,17 @@ int main(int argc, char** argv) {
               auto* c = std::get_if<modules::Custom>(&m);
               if (!c || !c->child || c->child->pid() != pid) continue;
               c->child->reaped();
-              c->status = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
-              // A continuous script may exit before its last output is read.
-              if ((c->child->out() >= 0 ? drain(*c) : finish_if_done(*c))) stale = true;
+              // Output still in the pipe comes first: a script may exit before its last line is read.
+              if (drain(*c)) stale = true;
+              if (c->script.exited(WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status))) stale = true;
+              if (!c->script.running()) c->child.reset();
             }
           }
           continue;
         }
         for (auto& m : bar->modules)
-          if (auto* c = std::get_if<modules::Custom>(&m); c && c->cfg.signal && s == SIGRTMIN + *c->cfg.signal) {
-            if (c->continuous()) start(*c);
-            else run(*c);
-          }
+          if (auto* c = std::get_if<modules::Custom>(&m); c && c->cfg.signal && s == SIGRTMIN + *c->cfg.signal)
+            act(*c, c->script.rerun(), boot_seconds());
       }
     }
   }

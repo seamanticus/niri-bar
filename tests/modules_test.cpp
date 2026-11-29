@@ -196,6 +196,79 @@ constexpr bool styled() {
 }
 static_assert(styled());
 
+// evidence: witnesses (:hover reaches the hovered workspace button and its ancestors only; another
+// workspace of the same module and a sibling module stay unhovered; uses_hover sees :not(:hover))
+constexpr bool hover() {
+  std::vector<style::Diagnostic> w;
+  const auto sheet = style::parse("#workspaces button:hover { color: #010101; } box:hover { color: #020202; }", w);
+  if (!sheet || !sheet->uses_hover()) return false;
+  layout::Widget root;
+  root.element = "window";
+  layout::Widget ws;
+  ws.element = "box", ws.id = "workspaces", ws.module = 0;
+  for (const std::uint64_t id : {1, 2}) {
+    layout::Widget b;
+    b.element = "button", b.module = 0, b.workspace = id;
+    ws.children.push_back(b);
+  }
+  auto clock = label(0, {}, {});
+  clock.id = "clock", clock.module = 1;
+  root.children = {section({ws, clock})};
+  if (!layout::mark_hover(root, {0, 2})) return false;
+  std::vector<style::Node> path;
+  layout::cascade(*sheet, root, path);
+  const auto& box = root.children[0].children[0];
+  const bool marked = root.hover && root.children[0].hover && box.hover && !box.children[0].hover &&
+                      box.children[1].hover && !root.children[0].children[1].hover;
+  const bool styled = box.children[1].style.color == style::Rgba{1, 1, 1, 255} &&
+                      box.children[0].style.color == style::Rgba{2, 2, 2, 255};  // inherits from the hovered box
+  layout::Widget miss = root;
+  const auto plain = style::parse("label:not(:hover) { color: #030303; } #clock { color: #040404; }", w);
+  return marked && styled && !layout::mark_hover(miss.children[0].children[1], {0, 2}) && plain && plain->uses_hover() &&
+         !style::parse("#clock { color: #040404; }", w)->uses_hover();
+}
+static_assert(hover());
+
+// evidence: witnesses (the script lifecycle: interval runs on schedule, output and exit in either order,
+// a failing run hides, a run hanging two intervals is replaced, reruns; continuous lines and restarts)
+constexpr bool script_interval() {
+  using modules::Action;
+  modules::Script s{10, modules::ReturnType::plain};
+  if (s.begin(100) != Action::spawn) return false;
+  s.spawned(true, 100);
+  if (s.tick(105) != Action::none || s.rerun() != Action::none || s.due() != 120) return false;  // running: the hang deadline
+  if (s.printed("7\n") || s.exited(0) || !s.closed() || s.running() || s.output()->text != "7") return false;
+  if (s.tick(109) != Action::none || s.tick(110) != Action::spawn) return false;
+  s.spawned(true, 110);
+  if (s.exited(1) || !s.closed()) return false;                  // exit before close: done once both are in
+  if (!s.failed() || s.running()) return false;                  // a failing run hides the module
+  if (s.tick(120) != Action::spawn) return false;
+  s.spawned(true, 120);                                           // hangs
+  if (s.tick(130) != Action::none || s.tick(139) != Action::none) return false;
+  if (s.due() != 140 || s.tick(140) != Action::restart) return false;
+  s.abandon();
+  if (s.closed() || s.exited(0)) return false;                    // the abandoned run reports nothing
+  s.spawned(true, 140);
+  if (s.printed("8") || s.closed() || !s.exited(0) || s.failed() || s.output()->text != "8") return false;  // close, then exit
+  if (s.rerun() != Action::spawn) return false;
+  s.spawned(false, 141);                                          // could not start
+  return s.failed() && !s.running() && s.tick(150) == Action::spawn;
+}
+static_assert(script_interval());
+
+constexpr bool script_continuous() {
+  using modules::Action;
+  modules::Script s{std::nullopt, modules::ReturnType::json};
+  if (s.begin(0) != Action::spawn || s.due()) return false;
+  s.spawned(true, 0);
+  if (s.printed(R"({"text": "a")") || !s.printed("}\n") || s.output()->text != "a") return false;  // a line split in two
+  if (s.printed("not json\n") || s.output()->text != "a") return false;
+  if (s.tick(1'000'000) != Action::none || s.rerun() != Action::restart) return false;
+  if (s.closed() || !s.exited(2) || !s.failed()) return false;   // exits failing: hidden, last line kept
+  return s.output()->text == "a";
+}
+static_assert(script_continuous());
+
 // evidence: witnesses (hit: border box only, the innermost module wins, gaps and hidden labels miss)
 constexpr bool hits() {
   layout::Widget root;
