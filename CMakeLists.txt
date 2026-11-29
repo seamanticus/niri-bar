@@ -52,6 +52,9 @@ target_include_directories(style_test PRIVATE src tests)
 add_library(modules_test OBJECT tests/modules_test.cpp)
 target_include_directories(modules_test PRIVATE src tests)
 
+add_library(niri_test OBJECT tests/niri_test.cpp)
+target_include_directories(niri_test PRIVATE src tests)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
 
