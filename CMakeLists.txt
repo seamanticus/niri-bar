@@ -30,3 +30,9 @@ target_include_directories(text_test PRIVATE src tests)
 
 add_executable(niri-bar-render tools/render.cpp)
 target_include_directories(niri-bar-render PRIVATE src)
+
+add_library(pulse_test OBJECT tests/pulse_test.cpp)
+target_include_directories(pulse_test PRIVATE src tests)
+
+add_executable(niri-bar-pulse tools/pulse_probe.cpp)
+target_include_directories(niri-bar-pulse PRIVATE src)
