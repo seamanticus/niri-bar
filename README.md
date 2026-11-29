@@ -2,8 +2,11 @@
 
 The lightest status bar we can make, for [niri](https://github.com/YaLTeR/niri) only.
 
-It reads a Waybar `config` (JSONC) and `style.css`, so an existing Waybar setup
-carries over, and it links nothing but libc and libstdc++.
+It reads a Waybar-format `config` (JSONC) and `style.css` from
+`$XDG_CONFIG_HOME/niri-bar/` (default `~/.config/niri-bar/`), so an existing
+Waybar setup carries over after renaming: the bar's CSS id is `#niri-bar` (not
+`#waybar`), and `signal` refreshes go to the process `niri-bar`
+(`pkill -SIGRTMIN+N niri-bar`). It links nothing but libc and libstdc++.
 
 ## Goals
 

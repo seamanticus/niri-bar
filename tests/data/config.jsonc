@@ -1,7 +1,7 @@
 {
-    "layer"         : "top",    // Waybar at top layer
-    "position"      : "top",    // Waybar position (top|bottom|left|right)
-    "height"        : 24,       // Waybar height (to be removed for auto height)
+    "layer"         : "top",    // bar at top layer
+    "position"      : "top",    // bar position (top|bottom|left|right)
+    "height"        : 24,       // bar height (to be removed for auto height)
     "spacing"       : 0,        // Gaps between modules
     "fixed-center"  : false,    // Centers module-center in space between left and right-modules
     "exclusive"     : true,     // asks compositor to fix space
@@ -164,9 +164,9 @@
         "format"            : "{}",
         "interval"          : 21600, // 6 h: each run may re-download extra.db (~9 MB)
         "exec"              : "checkupdates | wc -l",
-        "on-click"          : "pkill -SIGRTMIN+1 waybar",
-        "on-click-middle"   : "foot -e $HOME/.config/waybar/scripts/pac-update; pkill -SIGRTMIN+1 waybar",
-        "on-click-right"    : "sh -c $HOME/.config/waybar/scripts/pac-upgradable",
+        "on-click"          : "pkill -SIGRTMIN+1 niri-bar",
+        "on-click-middle"   : "foot -e $HOME/.config/niri-bar/scripts/pac-update; pkill -SIGRTMIN+1 niri-bar",
+        "on-click-right"    : "sh -c $HOME/.config/niri-bar/scripts/pac-upgradable",
         "signal"            : 1,
     },
 
@@ -180,10 +180,10 @@
         "format-icons"      : false,
         "format"            : "{}",
         "interval"          : 300,
-        "exec"              : "$HOME/.config/waybar/scripts/crypto",
+        "exec"              : "$HOME/.config/niri-bar/scripts/crypto",
         "return-type"       : "json",
-        "on-click"          : "pkill -SIGRTMIN+2 waybar",
-        "on-click-right"    : "$HOME/.config/waybar/scripts/crypto --tooltip",
+        "on-click"          : "pkill -SIGRTMIN+2 niri-bar",
+        "on-click-right"    : "$HOME/.config/niri-bar/scripts/crypto --tooltip",
         "signal"            : 2,
     },
 
@@ -193,7 +193,7 @@
         "format-icons"      : false,
         "format"            : "{}",
         "return-type"       : "json",
-        "exec"              : "$HOME/.config/waybar/scripts/moonphase",
-        "on-click"          : "$HOME/.config/waybar/scripts/moonphase --panel",
+        "exec"              : "$HOME/.config/niri-bar/scripts/moonphase",
+        "on-click"          : "$HOME/.config/niri-bar/scripts/moonphase --panel",
     },
 }

@@ -1,5 +1,6 @@
 // Compile-time checks of the JSONC parser, the reflection mapper and the bar loader. The
-// real-world cases read tests/data/config.jsonc, a copy of the Waybar config this bar replaces.
+// real-world cases read tests/data/config.jsonc, a copy of the Waybar config this bar replaces,
+// with signals and script paths renamed from waybar to niri-bar.
 
 #include <array>
 #include <bit>

@@ -1,6 +1,6 @@
 // Shows a bar on every output with one line of text, to check the Wayland client:
 //   niri-bar-wl FONT.ttf 'TEXT'
-// The colours are those of the #waybar rule in configs/style.css.
+// The colours are those of the #niri-bar rule in tests/data/style.css.
 
 #include <fcntl.h>
 #include <poll.h>

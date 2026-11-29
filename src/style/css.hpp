@@ -56,8 +56,8 @@ struct Style {
   friend constexpr bool operator==(const Style&, const Style&) = default;
 };
 
-// A node of the bar's widget tree, as Waybar names them: window#waybar, box#workspaces,
-// button.active, label#clock, tooltip.
+// A node of the bar's widget tree: window#niri-bar, box#modules-right, box#workspaces,
+// button.active, label#clock, label#custom-crypto, tooltip.
 struct Node {
   std::string_view element;
   std::string_view id;
@@ -623,8 +623,18 @@ class Parser {
     }
   }
 
+  // Side i (top, right, bottom, left) of a four-sided property, by table: no integer becomes a Property.
   static constexpr Property side(Property top, std::size_t i) {
-    return static_cast<Property>(static_cast<std::uint8_t>(top) + i);
+    using enum Property;
+    constexpr std::array<std::array<Property, 4>, 4> groups{{
+        {border_top_width, border_right_width, border_bottom_width, border_left_width},
+        {border_top_color, border_right_color, border_bottom_color, border_left_color},
+        {margin_top, margin_right, margin_bottom, margin_left},
+        {padding_top, padding_right, padding_bottom, padding_left},
+    }};
+    for (const auto& g : groups)
+      if (g[0] == top && i < 4) return g[i];
+    std::terminate();  // only called with a group's top member and i < 4
   }
 
   // A border shorthand: any of width, style, colour in any order; style none means width 0.

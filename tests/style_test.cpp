@@ -1,5 +1,5 @@
 // Compile-time checks of the CSS subset. The real-world cases read tests/data/style.css, a
-// copy of the Waybar stylesheet this bar replaces.
+// copy of the Waybar stylesheet this bar replaces, with #waybar renamed #niri-bar.
 
 #include <array>
 #include <bit>
@@ -59,9 +59,9 @@ constexpr style::Style style_at(std::string_view css, std::span<const Node> path
   return sheet(css).transform([&](const style::Stylesheet& s) { return s.computed(path); }).value_or(style::Style{});
 }
 
-// Waybar's nodes for the battery label inside the right box.
+// The nodes for the battery label inside the right box.
 constexpr std::array<Node, 3> battery_path(std::vector<std::string_view> classes) {
-  return {Node{"window", "waybar", {}}, Node{"box", "modules-right", {}}, Node{"label", "battery", std::move(classes)}};
+  return {Node{"window", "niri-bar", {}}, Node{"box", "modules-right", {}}, Node{"label", "battery", std::move(classes)}};
 }
 
 // evidence: witnesses (specificity beats order; order breaks ties; :not adds its argument's weight)
@@ -83,7 +83,7 @@ static_assert(cascade());
 
 // evidence: witnesses (inheritance: colour and font from an ancestor; box properties do not inherit)
 constexpr bool inheritance() {
-  constexpr std::string_view css = "#waybar { color: #123456; font-size: 20px; padding: 3px; } #battery { margin: 2px; }";
+  constexpr std::string_view css = "#niri-bar { color: #123456; font-size: 20px; padding: 3px; } #battery { margin: 2px; }";
   const auto s = style_at(css, battery_path({}));
   return s.color == Rgba{0x12, 0x34, 0x56, 255} && s.font_size == 20 && s.padding == style::Edges{} &&
          s.margin == style::Edges{2, 2, 2, 2};
@@ -92,7 +92,7 @@ static_assert(inheritance());
 
 // evidence: witnesses (descendant vs child combinators, hover, lists, universal)
 constexpr bool selectors() {
-  const std::array ws{Node{"window", "waybar", {}}, Node{"box", "workspaces", {}}, Node{"button", "", {"active"}, true}};
+  const std::array ws{Node{"window", "niri-bar", {}}, Node{"box", "workspaces", {}}, Node{"button", "", {"active"}, true}};
   const auto c = [&](std::string_view sel) {
     return style_at(std::string{sel} + " { color: #010101; }", ws).color == Rgba{1, 1, 1, 255};
   };
@@ -167,9 +167,9 @@ constexpr bool real_style() {
   std::vector<style::Diagnostic> w;
   const auto s = style::parse(style_text, w);
   if (!s || !w.empty()) return false;
-  const std::array bar{Node{"window", "waybar", {}}};
+  const std::array bar{Node{"window", "niri-bar", {}}};
   const auto b = s->computed(bar);
-  const std::array active{Node{"window", "waybar", {}}, Node{"box", "workspaces", {}}, Node{"button", "", {"active"}}};
+  const std::array active{Node{"window", "niri-bar", {}}, Node{"box", "workspaces", {}}, Node{"button", "", {"active"}}};
   const auto a = s->computed(active);
   const auto crit = s->computed(battery_path({"critical", "discharging"}));
   const auto charging = s->computed(battery_path({"critical", "charging"}));
