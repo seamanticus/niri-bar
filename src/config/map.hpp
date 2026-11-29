@@ -16,7 +16,7 @@
 // '_' written as '-' (format_wifi <- "format-wifi"); a missing key keeps the member's default.
 // Supported member types: bool, std::int32_t, std::string, enum classes (by enumerator name,
 // same spelling rule), std::vector and std::optional of those, json::Value (kept raw), and
-// nested structs of the same kind.
+// nested structs of the same kind. Members of public base classes are read as the struct's own.
 namespace nbar::config {
 
 using Diagnostic = json::Error;  // line, column, message
@@ -75,10 +75,21 @@ template <class T>
   return std::define_static_array(std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::current()));
 }
 
+// Base classes as types, so a struct can share keys by inheriting them.
+template <class T>
+[[nodiscard]] consteval auto bases() {
+  std::vector<std::meta::info> out;
+  for (const auto b : std::meta::bases_of(^^T, std::meta::access_context::current())) out.push_back(std::meta::type_of(b));
+  return std::define_static_array(out);
+}
+
 template <class T>
 [[nodiscard]] constexpr bool has_field(std::string_view key) {
   template for (constexpr auto m : fields<T>()) {
     if (key_of(std::meta::identifier_of(m)) == key) return true;
+  }
+  template for (constexpr auto b : bases<T>()) {
+    if (has_field<typename[:b:]>(key)) return true;
   }
   return false;
 }
@@ -86,6 +97,9 @@ template <class T>
 template <class T>
 constexpr std::optional<Diagnostic> read_into(T& out, const json::Value& v, std::string_view where,
                                               std::vector<Diagnostic>& warnings);
+template <class T>
+constexpr std::optional<Diagnostic> read_members(T& out, const json::Value& v, std::string_view where,
+                                                 std::vector<Diagnostic>& warnings);
 
 template <class T>
 constexpr std::optional<Diagnostic> read_value(T& out, const json::Value& v, std::string_view where,
@@ -127,12 +141,12 @@ constexpr std::optional<Diagnostic> read_value(T& out, const json::Value& v, std
 }
 
 template <class T>
-constexpr std::optional<Diagnostic> read_into(T& out, const json::Value& v, std::string_view where,
-                                              std::vector<Diagnostic>& warnings) {
-  const auto* obj = v.object();
-  if (!obj) return at(v, std::string{where} + ": expected an object");
-  for (const auto& m : *obj)
-    if (!has_field<T>(m.key)) warnings.push_back(at(m.value, std::string{where} + ": unknown key \"" + m.key + "\""));
+constexpr std::optional<Diagnostic> read_members(T& out, const json::Value& v, std::string_view where,
+                                                 std::vector<Diagnostic>& warnings) {
+  template for (constexpr auto b : bases<T>()) {
+    using Base = typename[:b:];
+    if (auto e = read_members(static_cast<Base&>(out), v, where, warnings)) return e;
+  }
   template for (constexpr auto f : fields<T>()) {
     if (const auto* item = v.find(key_of(std::meta::identifier_of(f)))) {
       const std::string path = std::string{where} + "." + key_of(std::meta::identifier_of(f));
@@ -140,6 +154,16 @@ constexpr std::optional<Diagnostic> read_into(T& out, const json::Value& v, std:
     }
   }
   return std::nullopt;
+}
+
+template <class T>
+constexpr std::optional<Diagnostic> read_into(T& out, const json::Value& v, std::string_view where,
+                                              std::vector<Diagnostic>& warnings) {
+  const auto* obj = v.object();
+  if (!obj) return at(v, std::string{where} + ": expected an object");
+  for (const auto& m : *obj)
+    if (!has_field<T>(m.key)) warnings.push_back(at(m.value, std::string{where} + ": unknown key \"" + m.key + "\""));
+  return read_members(out, v, where, warnings);
 }
 
 #pragma GCC diagnostic pop
