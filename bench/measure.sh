@@ -16,6 +16,9 @@ pid_of() { pgrep -x "$1" | head -n 1; }
 
 field() { awk -v k="$2:" '$1 == k { print $2 }' "/proc/$1/status"; }
 pss() { awk '$1 == "Pss:" { print $2 }' "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
+# Memory only this process holds (heap, stacks, written data). Unlike resident, it leaves out
+# shared libraries and mapped fonts, which the kernel can share or drop and reload.
+private() { awk '$1 == "Private_Dirty:" { print $2 }' "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
 cpu() { sed 's/.*) //' "/proc/$1/stat" | awk '{ print $12 + $13 }'; }
 # Every thread's switches: /proc/PID/status counts only the main thread.
 switches() { cat /proc/"$1"/task/*/status | awk '$1 ~ /ctxt_switches:/ { n += $2 } END { print n }'; }
@@ -31,11 +34,11 @@ echo "measuring for $WINDOW s; leave the machine idle" >&2
 sleep "$WINDOW"
 c1n=$(cpu "$N") c1w=$(cpu "$W") s1n=$(switches "$N") s1w=$(switches "$W")
 
-printf '%-10s %9s %9s %9s %8s %8s %12s\n' "" resident PSS heap CPU threads "wake-ups/min"
+printf '%-10s %9s %9s %9s %9s %8s %8s %12s\n' "" resident PSS private heap CPU threads "wake-ups/min"
 row() {
 	pid=$1 c0=$2 c1=$3 s0=$4 s1=$5
-	printf '%-10s %6s MB %6s MB %6s MB %6s %% %8s %12s\n' "$6" \
-		"$(mb "$(field "$pid" VmRSS)")" "$(mb "$(pss "$pid")")" "$(mb "$(field "$pid" RssAnon)")" \
+	printf '%-10s %6s MB %6s MB %6s MB %6s MB %6s %% %8s %12s\n' "$6" \
+		"$(mb "$(field "$pid" VmRSS)")" "$(mb "$(pss "$pid")")" "$(mb "$(private "$pid")")" "$(mb "$(field "$pid" RssAnon)")" \
 		"$(awk -v d=$((c1 - c0)) -v hz="$HZ" -v w="$WINDOW" 'BEGIN { printf "%.2f", 100 * d / hz / w }')" \
 		"$(field "$pid" Threads)" \
 		"$(awk -v d=$((s1 - s0)) -v w="$WINDOW" 'BEGIN { printf "%.1f", 60 * d / w }')"
