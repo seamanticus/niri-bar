@@ -13,8 +13,10 @@ namespace nbar {
 class Mapping {
  public:
   Mapping() = default;
-  Mapping(int fd, std::size_t size) {
-    void* p = ::mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  // Read-only mappings are private: font files are read, never written.
+  Mapping(int fd, std::size_t size, bool writable = true) {
+    void* p = ::mmap(nullptr, size, writable ? PROT_READ | PROT_WRITE : PROT_READ, writable ? MAP_SHARED : MAP_PRIVATE,
+                     fd, 0);
     if (p != MAP_FAILED) data_ = static_cast<std::uint8_t*>(p), size_ = size;
   }
   Mapping(Mapping&& o) noexcept : data_{std::exchange(o.data_, nullptr)}, size_{std::exchange(o.size_, 0)} {}
