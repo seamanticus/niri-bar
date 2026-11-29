@@ -18,6 +18,7 @@ namespace nbar::json {
 // are one value. Configs use integers and short decimals; 18 significant digits suffice.
 class Number {
  public:
+  constexpr Number() = default;  // zero, which is canonical with exponent 0
   // nullopt when the value needs more than 18 significant digits or |exponent| > 300.
   [[nodiscard]] static constexpr std::optional<Number> make(std::int64_t mantissa, std::int32_t exponent) {
     if (mantissa == 0) return Number{0, 0};
@@ -57,8 +58,8 @@ class Number {
  private:
   static constexpr std::int64_t max_mantissa = 999'999'999'999'999'999;
   constexpr Number(std::int64_t m, std::int32_t e) : m_{m}, e_{e} {}
-  std::int64_t m_;
-  std::int32_t e_;
+  std::int64_t m_ = 0;
+  std::int32_t e_ = 0;
 };
 
 struct Member;

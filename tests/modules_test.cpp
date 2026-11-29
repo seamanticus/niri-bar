@@ -15,6 +15,7 @@
 #include "layout.hpp"
 #include "modules/bar.hpp"
 #include "modules/modules.hpp"
+#include "modules/system.hpp"
 #include "style/css.hpp"
 
 namespace {
@@ -103,6 +104,19 @@ constexpr bool icons() {
          modules::icon(arr_default, 75, {}) == "hi" && modules::icon(*json::parse("false"), 50, {}).empty();
 }
 static_assert(icons());
+
+// evidence: witnesses (an alt's array indexed by percentage; threshold objects; max narrows the steps)
+constexpr bool icons_more() {
+  const auto by_alt = *json::parse(R"({"charging": ["c0", "c1"], "default": ["d0", "d1"]})");
+  const auto thresholds = *json::parse(R"([{"icon": "cool", "max": 50}, {"icon": "warm", "max": 80}, {"icon": "bad"}])");
+  const auto three = *json::parse(R"(["a", "b", "c"])");
+  return modules::icon(by_alt, 70, {"charging"}) == "c1" && modules::icon(by_alt, 10, {"", "x"}) == "d0" &&
+         modules::icon(thresholds, 50, {}) == "cool" && modules::icon(thresholds, 51, {}) == "warm" &&
+         modules::icon(thresholds, 99, {}) == "warm" && modules::icon(three, 60, {}, 90) == "c" &&
+         modules::icon(three, 29, {}, 90) == "a" && modules::icon(three, 60, {}) == "b" &&
+         modules::icon(*json::parse(R"({"x": "y"})"), 10, {}).empty();
+}
+static_assert(icons_more());
 
 // evidence: witnesses (markup: tags dropped, entities decoded, an unknown entity kept, unterminated tag)
 static_assert(modules::markup_to_text("<span text_transform='uppercase'>us</span>") == "us");
@@ -231,13 +245,13 @@ constexpr std::string config_string() {
   return s;
 }
 
-// evidence: witnesses (every clock, custom, group, battery and backlight section of the real config)
+// evidence: witnesses (every clock, custom, group, battery, backlight, cpu, memory and temperature section of the real config)
 constexpr bool real_sections() {
   std::vector<config::Diagnostic> w;
   const auto text = config_string();
   auto c = config::load(text, w);
   if (!c) return false;
-  std::size_t customs = 0, power = 0;
+  std::size_t customs = 0, power = 0, system = 0;
   for (const auto& s : c->sections) {
     const auto name = modules::split_name(s.key);
     std::optional<std::string> fmt;
@@ -258,12 +272,28 @@ constexpr bool real_sections() {
       if (!modules::detail::section_with_state_formats<modules::BacklightConfig>(*c, s.key, w)) return false;
       if (modules::detail::check_formats(*c, s.key, {"", "percent", "icon"})) return false;
       ++power;
+    } else if (name.kind == "cpu") {
+      if (!modules::detail::section_with_state_formats<modules::CpuConfig>(*c, s.key, w)) return false;
+      if (modules::detail::check_formats(*c, s.key, modules::cpu_fields, modules::is_core_field)) return false;
+      ++system;
+    } else if (name.kind == "memory") {
+      if (!modules::detail::section_with_state_formats<modules::MemoryConfig>(*c, s.key, w)) return false;
+      if (modules::detail::check_formats(*c, s.key, modules::memory_fields)) return false;
+      ++system;
+    } else if (name.kind == "temperature") {
+      auto t = modules::detail::section_with_state_formats<modules::TemperatureConfig>(*c, s.key, w);
+      if (!t || modules::detail::check_formats(*c, s.key, modules::temperature_fields)) return false;
+      // hwmon-path-abs, input-filename and critical-threshold read as the config means them
+      if (modules::temperature_source(*t).hwmon_path_abs != std::vector<std::string>{"/sys/devices/pci0000:00/0000:00:18.3/hwmon"} ||
+          t->input_filename != "temp1_input" || t->critical_threshold != 90)
+        return false;
+      ++system;
     } else if (name.kind == "group") {
       if (!config::read<modules::GroupConfig>(s.value, s.key, w)) return false;
     }
     if (fmt && !format::Template::parse(*fmt)) return false;
   }
-  return customs == 1 && power == 2 && w.empty();
+  return customs == 1 && power == 2 && system == 3 && w.empty();
 }
 static_assert(real_sections());
 

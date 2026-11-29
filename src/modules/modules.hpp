@@ -167,27 +167,42 @@ class LineBuffer {
   return out + "\u2026";  // Pango's ellipsis at the end
 }
 
-// Waybar's getIcon: an array is indexed by percentage (integer steps of 100 / size); an
-// object is looked up by each alt in turn, then "default", which may itself be an array.
-// Anything else (false, missing) gives no icon.
+// Waybar's getIcon: an object is first narrowed to its entry for the first alt that has one
+// (a string or an array), else to "default". An array of strings is indexed by
+// percentage in steps of (max, or 100) / size; an array of {"icon", "max"} objects gives the
+// first icon whose max is at least the percentage, else the last. Else no icon.
 [[nodiscard]] constexpr std::string icon(const json::Value& icons, std::int32_t percentage,
-                                         const std::vector<std::string>& alts) {
-  const auto from_array = [&](const json::Value::Array& a) -> std::string {
-    if (a.empty()) return {};
-    const auto n = static_cast<std::int32_t>(a.size());
-    const std::int32_t step = std::max(1, 100 / n);
-    const auto i = static_cast<std::size_t>(std::clamp(percentage / step, 0, n - 1));
-    return a[i].string() ? *a[i].string() : std::string{};
-  };
-  if (const auto* a = icons.array()) return from_array(*a);
-  if (!icons.object()) return {};
-  for (const auto& alt : alts)
-    if (const auto* v = icons.find(alt); v && v->string()) return *v->string();
-  if (const auto* d = icons.find("default")) {
-    if (d->string()) return *d->string();
-    if (d->array()) return from_array(*d->array());
+                                         const std::vector<std::string>& alts, std::int32_t max = 0) {
+  const json::Value* v = &icons;
+  if (icons.object()) {
+    v = nullptr;
+    for (const auto& alt : alts)
+      if (const auto* a = alt.empty() ? nullptr : icons.find(alt); a && (a->string() || a->array())) {
+        v = a;
+        break;
+      }
+    if (!v) v = icons.find("default");
+    if (!v) return {};
   }
-  return {};
+  if (const auto* a = v->array(); a && !a->empty()) {
+    if (a->front().object()) {
+      std::string last;
+      for (const auto& t : *a) {
+        const auto* ic = t.find("icon");
+        const auto* m = t.find("max");
+        const auto limit = m && m->number() ? m->number()->integer() : std::nullopt;
+        if (!ic || !ic->string() || !limit || *limit < 0) continue;
+        last = *ic->string();
+        if (percentage <= *limit) return last;
+      }
+      return last;
+    }
+    const auto n = static_cast<std::int32_t>(a->size());
+    const std::int32_t step = std::max(1, (max == 0 ? 100 : max) / n);
+    const auto i = static_cast<std::size_t>(std::clamp(percentage / step, 0, n - 1));
+    return (*a)[i].string() ? *(*a)[i].string() : std::string{};
+  }
+  return v->string() ? *v->string() : std::string{};
 }
 
 // Waybar labels take Pango markup. Until markup is drawn, tags are dropped and the five
