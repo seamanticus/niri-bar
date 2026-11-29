@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.30)
+project(niri-bar VERSION 0.0.0 LANGUAGES CXX)
+
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+  message(FATAL_ERROR "niri-bar needs GCC 16 or newer (C++26 reflection and contracts)")
+endif()
+
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Every target links only libc and libstdc++; nothing here may add a find_package.
+add_compile_options(
+  -freflection
+  -fcontracts
+  -fno-exceptions
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow
+  -ffunction-sections -fdata-sections
+)
+add_link_options(-Wl,--gc-sections -Wl,--as-needed)
