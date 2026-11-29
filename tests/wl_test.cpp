@@ -41,7 +41,7 @@ consteval bool table_matches_xml() {
       ++checked;
     }
   }
-  return checked == 50;  // a new constant must be counted here too
+  return checked == 69;  // a new constant must be counted here too
 }
 #pragma GCC diagnostic pop
 static_assert(table_matches_xml());

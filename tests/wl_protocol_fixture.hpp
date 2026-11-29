@@ -16,7 +16,7 @@ struct WlMessage {
   std::uint32_t since;
 };
 
-inline constexpr std::array<WlMessage, 90> wl_messages{{
+inline constexpr std::array<WlMessage, 117> wl_messages{{
     {"wp_cursor_shape_manager_v1", "destroy", false, 0, "", 1},
     {"wp_cursor_shape_manager_v1", "get_pointer", false, 1, "no", 1},
     {"wp_cursor_shape_manager_v1", "get_tablet_tool_v2", false, 2, "no", 1},
@@ -106,6 +106,33 @@ inline constexpr std::array<WlMessage, 90> wl_messages{{
     {"zwlr_layer_surface_v1", "set_layer", false, 8, "u", 2},
     {"zwlr_layer_surface_v1", "set_exclusive_edge", false, 9, "u", 5},
     {"zwlr_layer_surface_v1", "configure", true, 0, "uuu", 1},
-    {"zwlr_layer_surface_v1", "closed", true, 1, "", 1}}};
+    {"zwlr_layer_surface_v1", "closed", true, 1, "", 1},
+    {"xdg_wm_base", "destroy", false, 0, "", 1},
+    {"xdg_wm_base", "create_positioner", false, 1, "n", 1},
+    {"xdg_wm_base", "get_xdg_surface", false, 2, "no", 1},
+    {"xdg_wm_base", "pong", false, 3, "u", 1},
+    {"xdg_wm_base", "ping", true, 0, "u", 1},
+    {"xdg_positioner", "destroy", false, 0, "", 1},
+    {"xdg_positioner", "set_size", false, 1, "ii", 1},
+    {"xdg_positioner", "set_anchor_rect", false, 2, "iiii", 1},
+    {"xdg_positioner", "set_anchor", false, 3, "u", 1},
+    {"xdg_positioner", "set_gravity", false, 4, "u", 1},
+    {"xdg_positioner", "set_constraint_adjustment", false, 5, "u", 1},
+    {"xdg_positioner", "set_offset", false, 6, "ii", 1},
+    {"xdg_positioner", "set_reactive", false, 7, "", 3},
+    {"xdg_positioner", "set_parent_size", false, 8, "ii", 3},
+    {"xdg_positioner", "set_parent_configure", false, 9, "u", 3},
+    {"xdg_surface", "destroy", false, 0, "", 1},
+    {"xdg_surface", "get_toplevel", false, 1, "n", 1},
+    {"xdg_surface", "get_popup", false, 2, "n?oo", 1},
+    {"xdg_surface", "set_window_geometry", false, 3, "iiii", 1},
+    {"xdg_surface", "ack_configure", false, 4, "u", 1},
+    {"xdg_surface", "configure", true, 0, "u", 1},
+    {"xdg_popup", "destroy", false, 0, "", 1},
+    {"xdg_popup", "grab", false, 1, "ou", 1},
+    {"xdg_popup", "reposition", false, 2, "ou", 3},
+    {"xdg_popup", "configure", true, 0, "iiii", 1},
+    {"xdg_popup", "popup_done", true, 1, "", 1},
+    {"xdg_popup", "repositioned", true, 2, "u", 3}}};
 
 }  // namespace nbar::fixture

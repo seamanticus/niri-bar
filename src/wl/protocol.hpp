@@ -90,6 +90,31 @@ inline constexpr Message pointer_axis_discrete{"wl_pointer", "axis_discrete", ev
 inline constexpr Message cursor_shape_get_pointer{"wp_cursor_shape_manager_v1", "get_pointer", request, 1, "no", 1};
 inline constexpr Message cursor_shape_set_shape{"wp_cursor_shape_device_v1", "set_shape", request, 1, "uu", 1};
 inline constexpr Message cursor_shape_device_destroy{"wp_cursor_shape_device_v1", "destroy", request, 0, "", 1};
+
+inline constexpr Message wm_base_create_positioner{"xdg_wm_base", "create_positioner", request, 1, "n", 1};
+inline constexpr Message wm_base_get_xdg_surface{"xdg_wm_base", "get_xdg_surface", request, 2, "no", 1};
+inline constexpr Message wm_base_pong{"xdg_wm_base", "pong", request, 3, "u", 1};
+inline constexpr Message wm_base_ping{"xdg_wm_base", "ping", event, 0, "u", 1};
+
+inline constexpr Message positioner_destroy{"xdg_positioner", "destroy", request, 0, "", 1};
+inline constexpr Message positioner_set_size{"xdg_positioner", "set_size", request, 1, "ii", 1};
+inline constexpr Message positioner_set_anchor_rect{"xdg_positioner", "set_anchor_rect", request, 2, "iiii", 1};
+inline constexpr Message positioner_set_anchor{"xdg_positioner", "set_anchor", request, 3, "u", 1};
+inline constexpr Message positioner_set_gravity{"xdg_positioner", "set_gravity", request, 4, "u", 1};
+inline constexpr Message positioner_set_constraint_adjustment{"xdg_positioner", "set_constraint_adjustment", request,
+                                                              5, "u", 1};
+inline constexpr Message positioner_set_offset{"xdg_positioner", "set_offset", request, 6, "ii", 1};
+
+inline constexpr Message xdg_surface_destroy{"xdg_surface", "destroy", request, 0, "", 1};
+inline constexpr Message xdg_surface_get_popup{"xdg_surface", "get_popup", request, 2, "n?oo", 1};
+inline constexpr Message xdg_surface_ack_configure{"xdg_surface", "ack_configure", request, 4, "u", 1};
+inline constexpr Message xdg_surface_configure{"xdg_surface", "configure", event, 0, "u", 1};
+
+inline constexpr Message popup_destroy{"xdg_popup", "destroy", request, 0, "", 1};
+inline constexpr Message popup_configure{"xdg_popup", "configure", event, 0, "iiii", 1};
+inline constexpr Message popup_done{"xdg_popup", "popup_done", event, 1, "", 1};
+
+inline constexpr Message layer_surface_get_popup{"zwlr_layer_surface_v1", "get_popup", request, 5, "o", 1};
 }  // namespace msg
 
 }  // namespace nbar::wl
