@@ -17,8 +17,6 @@
 // the caller owns the shared memory the bars draw into (see targets() and present()).
 namespace nbar::wl {
 
-enum class Layer : std::uint32_t { background = 0, bottom = 1, top = 2, overlay = 3 };
-
 struct Options {
   std::int32_t height = 24;  // logical pixels
   bool exclusive = true;     // reserve the bar's height so windows do not cover it

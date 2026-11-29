@@ -10,6 +10,9 @@ namespace nbar::wl {
 
 enum class Dir : std::uint8_t { request, event };
 
+// zwlr_layer_shell_v1.layer; the values are the protocol's.
+enum class Layer : std::uint32_t { background = 0, bottom = 1, top = 2, overlay = 3 };
+
 struct Message {
   std::string_view interface;
   std::string_view name;
