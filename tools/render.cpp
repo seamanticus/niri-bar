@@ -1,43 +1,18 @@
 // Renders one line of text to a binary PGM on stdout, to eyeball the rasteriser:
 //   niri-bar-render FONT.ttf PX 'TEXT' > out.pgm
 
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
-#include <optional>
 #include <print>
 #include <string_view>
 #include <vector>
 
+#include "file.hpp"
 #include "text/font.hpp"
 #include "text/raster.hpp"
 #include "text/utf8.hpp"
-
-namespace {
-
-std::optional<std::vector<std::uint8_t>> read_file(const char* path) {
-  const int fd = ::open(path, O_RDONLY | O_CLOEXEC);
-  if (fd < 0) return std::nullopt;
-  std::vector<std::uint8_t> data;
-  struct stat st{};
-  if (::fstat(fd, &st) == 0 && st.st_size > 0) data.resize(static_cast<std::size_t>(st.st_size));
-  std::size_t got = 0;
-  while (got < data.size()) {
-    const auto n = ::read(fd, data.data() + got, data.size() - got);
-    if (n <= 0) break;
-    got += static_cast<std::size_t>(n);
-  }
-  ::close(fd);
-  if (got != data.size() || data.empty()) return std::nullopt;
-  return data;
-}
-
-}  // namespace
 
 int main(int argc, char** argv) {
   using namespace nbar::text;
@@ -51,8 +26,8 @@ int main(int argc, char** argv) {
     std::println(stderr, "PX must be 1..512, got '{}'", px_arg);
     return 2;
   }
-  const auto data = read_file(argv[1]);
-  if (!data) {
+  const auto data = nbar::read_file(argv[1]);
+  if (!data || data->empty()) {
     std::println(stderr, "cannot read {}", argv[1]);
     return 1;
   }
