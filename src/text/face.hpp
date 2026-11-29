@@ -114,15 +114,15 @@ template <class Fetch>
 
 // CSS Fonts 4, font-weight matching: the exact weight, else for 400..500 the next heavier
 // up to 500, then lighter, then heavier; below 400 lighter first; above 500 heavier first.
-// Upright faces are preferred over italic ones. Returns an index into faces.
+// Faces of the asked style (upright unless italic) are preferred. Returns an index into faces.
 [[nodiscard]] constexpr std::optional<std::size_t> pick(std::span<const Face> faces, std::string_view family,
-                                                        std::int32_t weight) {
+                                                        std::int32_t weight, bool italic = false) {
   const auto wanted = lowercase(family);
   std::vector<std::size_t> in_family;
   for (std::size_t i = 0; i < faces.size(); ++i)
     if (std::ranges::find(faces[i].families, wanted) != faces[i].families.end()) in_family.push_back(i);
-  if (std::ranges::any_of(in_family, [&](std::size_t i) { return !faces[i].italic; }))
-    std::erase_if(in_family, [&](std::size_t i) { return faces[i].italic; });
+  if (std::ranges::any_of(in_family, [&](std::size_t i) { return faces[i].italic == italic; }))
+    std::erase_if(in_family, [&](std::size_t i) { return faces[i].italic != italic; });
   if (in_family.empty()) return std::nullopt;
 
   // Lower rank is better: (group, distance) where group orders the search directions.

@@ -168,5 +168,8 @@ static_assert(text::pick(sparse(), "s", 450) == 0);        // the italic exact m
 static_assert(text::pick(sparse(), "s", 500) == 0);        // 500 searches lighter before heavier
 static_assert(text::pick(installed(), "missing", 400) == std::nullopt);
 static_assert(text::pick(std::vector<text::Face>{{{"i"}, 400, true}}, "i", 700) == 0);  // only italic: used
+// evidence: witnesses (italic asked: the italic face wins; none: the upright ones are used)
+static_assert(text::pick(installed(), "jbm", 400, true) == 4 && text::pick(installed(), "jbm", 700, true) == 4 &&
+              text::pick(sparse(), "s", 600, true) == 2);
 
 }  // namespace

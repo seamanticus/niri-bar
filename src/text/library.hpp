@@ -159,9 +159,9 @@ class Library {
   }
 
   // The first family in the list that has a face, at the nearest weight; nullptr if none does.
-  [[nodiscard]] Typeface* get(const std::vector<std::string>& families, std::int32_t weight) {
+  [[nodiscard]] Typeface* get(const std::vector<std::string>& families, std::int32_t weight, bool italic = false) {
     for (const auto& family : families) {
-      const auto i = pick(faces_, family, weight);
+      const auto i = pick(faces_, family, weight, italic);
       if (!i) continue;
       if (const auto it = open_.find(*i); it != open_.end()) return it->second ? &*it->second : nullptr;
       auto t = Typeface::open(files_[*i].path);
