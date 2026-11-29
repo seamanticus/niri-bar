@@ -64,6 +64,9 @@ target_include_directories(system_test PRIVATE src tests)
 add_library(network_test OBJECT tests/network_test.cpp)
 target_include_directories(network_test PRIVATE src tests)
 
+add_library(calendar_test OBJECT tests/calendar_test.cpp)
+target_include_directories(calendar_test PRIVATE src tests)
+
 add_executable(niri-bar-wl tools/wl_demo.cpp)
 target_include_directories(niri-bar-wl PRIVATE src)
 
