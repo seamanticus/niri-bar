@@ -231,13 +231,13 @@ constexpr std::string config_string() {
   return s;
 }
 
-// evidence: witnesses (every clock, custom and group section of the real config)
+// evidence: witnesses (every clock, custom, group, battery and backlight section of the real config)
 constexpr bool real_sections() {
   std::vector<config::Diagnostic> w;
   const auto text = config_string();
   auto c = config::load(text, w);
   if (!c) return false;
-  std::size_t customs = 0;
+  std::size_t customs = 0, power = 0;
   for (const auto& s : c->sections) {
     const auto name = modules::split_name(s.key);
     std::optional<std::string> fmt;
@@ -250,13 +250,30 @@ constexpr bool real_sections() {
       auto m = config::read<modules::ClockConfig>(s.value, s.key, w);
       if (!m) return false;
       fmt = m->format;
+    } else if (name.kind == "battery") {
+      if (!modules::detail::section_with_state_formats<modules::BatteryConfig>(*c, s.key, w)) return false;
+      if (modules::detail::check_formats(*c, s.key, {"", "capacity", "power", "icon", "time", "cycles", "health"})) return false;
+      ++power;
+    } else if (name.kind == "backlight") {
+      if (!modules::detail::section_with_state_formats<modules::BacklightConfig>(*c, s.key, w)) return false;
+      if (modules::detail::check_formats(*c, s.key, {"", "percent", "icon"})) return false;
+      ++power;
     } else if (name.kind == "group") {
       if (!config::read<modules::GroupConfig>(s.value, s.key, w)) return false;
     }
     if (fmt && !format::Template::parse(*fmt)) return false;
   }
-  return customs == 1 && w.empty();
+  return customs == 1 && power == 2 && w.empty();
 }
 static_assert(real_sections());
+
+// evidence: witnesses (a format-<status> with an unknown field fails at load, naming the key)
+constexpr bool bad_state_format() {
+  std::vector<config::Diagnostic> w;
+  auto c = config::load(R"({"modules-right": ["battery"], "battery": {"format-charging": "{capacty}%"}})", w);
+  const auto e = c ? modules::detail::check_formats(*c, "battery", {"", "capacity"}) : std::nullopt;
+  return e && e->message.starts_with("format-charging: battery: format: {capacty} is not available here");
+}
+static_assert(bad_state_format());
 
 }  // namespace

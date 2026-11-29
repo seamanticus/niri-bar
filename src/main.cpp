@@ -34,6 +34,8 @@
 #include "niri/ipc.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
+#include "sys/power.hpp"
+#include "sys/uevent.hpp"
 #include "paint.hpp"
 #include "process.hpp"
 #include "style/css.hpp"
@@ -228,6 +230,20 @@ int main(int argc, char** argv) {
   wl.start();
 
   std::time_t now = std::time(nullptr);
+  // Battery and backlight reread on the kernel's uevents; the socket is opened only if used.
+  Fd uevents;
+  for (auto& m : bar->modules) {
+    if (auto* b = std::get_if<modules::Battery>(&m)) {
+      sys::locate(*b);
+      if (!b->dir) std::println(stderr, "{}: no battery{}", b->name.id, b->cfg.bat ? " named " + *b->cfg.bat : std::string{});
+      (void)sys::refresh(*b, now);
+    }
+    if (auto* b = std::get_if<modules::Backlight>(&m)) (void)sys::refresh(*b, now);
+    if ((std::holds_alternative<modules::Battery>(m) || std::holds_alternative<modules::Backlight>(m)) && !uevents) {
+      uevents = sys::uevent_socket();
+      if (!uevents) std::println(stderr, "cannot listen for kernel uevents: battery and backlight update on their interval only");
+    }
+  }
   for (auto& m : bar->modules) {
     if (auto* c = std::get_if<modules::Clock>(&m)) modules::update_clock(*c, now);
     if (auto* c = std::get_if<modules::Custom>(&m)) {
@@ -283,12 +299,14 @@ int main(int argc, char** argv) {
     for (const auto& m : bar->modules) {
       if (const auto* c = std::get_if<modules::Clock>(&m)) due = std::min(due, c->seconds ? now + 1 : (now / 60 + 1) * 60);
       if (const auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous()) due = std::min(due, c->next_run);
+      if (const auto* b = std::get_if<modules::Battery>(&m)) due = std::min(due, b->next_read);
+      if (const auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read) due = std::min(due, b->next_read);
     }
     const itimerspec at{{0, 0}, {std::max(due, now + 1), 0}};
     ::timerfd_settime(timer.get(), TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &at, nullptr);
 
     std::vector<pollfd> fds{{sock.get(), POLLIN, 0}, {sigfd.get(), POLLIN, 0}, {timer.get(), POLLIN, 0},
-                            {niri_events.get(), POLLIN, 0}};
+                            {niri_events.get(), POLLIN, 0}, {uevents.get(), POLLIN, 0}};
     std::vector<std::size_t> owners;
     for (std::size_t i = 0; i < bar->modules.size(); ++i)
       if (const auto* c = std::get_if<modules::Custom>(&bar->modules[i]); c && c->child && c->child->out() >= 0)
@@ -337,7 +355,7 @@ int main(int argc, char** argv) {
     }
 
     for (std::size_t k = 0; k < owners.size(); ++k)
-      if (fds[4 + k].revents & (POLLIN | POLLHUP | POLLERR))
+      if (fds[5 + k].revents & (POLLIN | POLLHUP | POLLERR))
         if (auto* c = std::get_if<modules::Custom>(&bar->modules[owners[k]]); c && drain(*c)) stale = true;
 
     if (fds[3].revents & (POLLIN | POLLHUP | POLLERR)) {
@@ -356,6 +374,29 @@ int main(int argc, char** argv) {
       }
     }
 
+    if (fds[4].revents & POLLIN) {
+      std::array<char, 8192> msg{};
+      bool power = false, light = false, replugged = false;
+      for (;;) {
+        const auto n = ::recv(uevents.get(), msg.data(), msg.size(), MSG_DONTWAIT);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        const auto e = sys::parse_uevent({msg.data(), static_cast<std::size_t>(n)});
+        if (!e) continue;
+        power = power || e->subsystem == "power_supply";
+        light = light || e->subsystem == "backlight";
+        replugged = replugged || (e->subsystem == "power_supply" && e->action != "change");
+      }
+      now = std::time(nullptr);
+      for (auto& m : bar->modules) {
+        if (auto* b = std::get_if<modules::Battery>(&m); b && power) {
+          if (replugged) sys::locate(*b);
+          if (sys::refresh(*b, now)) stale = true;
+        }
+        if (auto* b = std::get_if<modules::Backlight>(&m); b && light && sys::refresh(*b, now)) stale = true;
+      }
+    }
+
     if (fds[2].revents & POLLIN) {
       std::uint64_t expirations = 0;
       (void)::read(timer.get(), &expirations, sizeof expirations);  // ECANCELED after a clock change: recompute below
@@ -366,6 +407,9 @@ int main(int argc, char** argv) {
           modules::update_clock(*c, now);
           if (c->text != before) stale = true;
         }
+        if (auto* b = std::get_if<modules::Battery>(&m); b && b->next_read <= now && sys::refresh(*b, now)) stale = true;
+        if (auto* b = std::get_if<modules::Backlight>(&m); b && b->next_read && b->next_read <= now && sys::refresh(*b, now))
+          stale = true;
         if (auto* c = std::get_if<modules::Custom>(&m); c && !c->continuous() && c->next_run <= now) {
           run(*c);
           c->next_run = now + *c->cfg.interval;

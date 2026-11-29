@@ -21,6 +21,7 @@
 #include "process.hpp"
 #include "wl/client.hpp"
 #include "modules/niri.hpp"
+#include "modules/power.hpp"
 #include "niri/state.hpp"
 #include "niri/xkb.hpp"
 
@@ -76,7 +77,42 @@ struct Language {
   format::Template fmt;
 };
 
-using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language>;
+struct BatteryConfig : LabelKeys {
+  std::optional<std::string> bat, adapter;
+  bool design_capacity = false;
+  std::optional<std::int32_t> full_at;
+  bool full_at_plugged = false;
+  std::optional<std::int32_t> interval;  // seconds between rereads; uevents also reread at once
+  json::Value states, events;
+  std::optional<std::string> format_time;
+};
+
+struct Battery {
+  Name name;
+  BatteryConfig cfg;
+  json::Value section;  // the raw section, for the format-<status>-<state> keys
+  format::Template time_fmt;
+  std::optional<std::string> dir, adapter;  // /sys/class/power_supply/<name>
+  BatteryInfo info;
+  std::string state, last_event;
+  std::time_t next_read = 0;
+};
+
+struct BacklightConfig : LabelKeys {
+  std::optional<std::string> device;
+  std::optional<std::int32_t> interval;
+  json::Value states;
+};
+
+struct Backlight {
+  Name name;
+  BacklightConfig cfg;
+  json::Value section;
+  std::optional<BacklightDevice> device;
+  std::time_t next_read = 0;
+};
+
+using Module = std::variant<Clock, Custom, Group, Workspaces, WindowTitle, Language, Battery, Backlight>;
 
 struct Bar {
   config::Bar settings;
@@ -106,13 +142,28 @@ template <class T>
   return config::read<T>(v ? *v : empty, key, warnings);
 }
 
-[[nodiscard]] inline config::Diagnostic error_at(const config::Config& c, std::string_view key, std::string message) {
+// Like section(), for modules whose formats are keyed by state: format-<x> keys other than
+// format-icons and format-time are taken as such and not reported as unknown.
+template <class T>
+[[nodiscard]] constexpr std::expected<T, config::Diagnostic> section_with_state_formats(const config::Config& c,
+                                                                               std::string_view key,
+                                                                               std::vector<config::Diagnostic>& warnings) {
+  const json::Value* v = c.section(key);
+  json::Value::Object kept;
+  if (v && v->object())
+    for (const auto& m : *v->object())
+      if (!m.key.starts_with("format-") || m.key == "format-icons" || m.key == "format-time") kept.push_back(m);
+  const json::Value filtered{std::move(kept), v ? v->line : 1, v ? v->column : 1};
+  return config::read<T>(filtered, key, warnings);
+}
+
+[[nodiscard]] constexpr config::Diagnostic error_at(const config::Config& c, std::string_view key, std::string message) {
   const json::Value* v = c.section(key);
   return {v ? v->line : 1, v ? v->column : 1, std::string{key} + ": " + std::move(message)};
 }
 
 // The template, with every field checked against what the module can fill in.
-[[nodiscard]] inline std::expected<format::Template, config::Diagnostic> templ(
+[[nodiscard]] constexpr std::expected<format::Template, config::Diagnostic> templ(
     const config::Config& c, std::string_view key, const std::optional<std::string>& format, std::string_view fallback,
     std::initializer_list<std::string_view> fields, bool time) {
   auto t = format::Template::parse(format.value_or(std::string{fallback}));
@@ -125,6 +176,22 @@ template <class T>
       return std::unexpected{error_at(c, key, "format: {" + (f->time ? ":" + *f->time : f->name) + "} is not available here")};
   }
   return std::move(*t);
+}
+
+// Every string format and format-<x> of a section must parse and use only the given fields,
+// so a typo in format-charging fails at startup, not when the battery starts charging.
+[[nodiscard]] constexpr std::optional<config::Diagnostic> check_formats(const config::Config& c, std::string_view key,
+                                                                     std::initializer_list<std::string_view> fields) {
+  const json::Value* v = c.section(key);
+  if (!v || !v->object()) return std::nullopt;
+  for (const auto& m : *v->object()) {
+    if (!(m.key == "format" || m.key.starts_with("format-")) || m.key == "format-icons" || m.key == "format-time" ||
+        !m.value.string())
+      continue;
+    auto t = templ(c, key, *m.value.string(), "", fields, false);
+    if (!t) return config::Diagnostic{m.value.line, m.value.column, m.key + ": " + t.error().message};
+  }
+  return std::nullopt;
 }
 
 }  // namespace detail
@@ -163,6 +230,30 @@ template <class T>
       auto t = detail::templ(c, key, cfg->format, "{}", {"", "long", "short", "shortDescription", "variant"}, false);
       if (!t) return std::unexpected{t.error()};
       bar.modules.push_back(Language{name, std::move(*cfg), std::move(*t)});
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "battery") {
+      auto cfg = detail::section_with_state_formats<BatteryConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (auto e = detail::check_formats(c, key, {"", "capacity", "power", "icon", "time", "cycles", "health"}))
+        return std::unexpected{*e};
+      auto time_fmt = detail::templ(c, key, cfg->format_time, "{H} h {M} min", {"H", "M", "m"}, false);
+      if (!time_fmt) return std::unexpected{time_fmt.error()};
+      if (cfg->interval && *cfg->interval <= 0) return std::unexpected{detail::error_at(c, key, "interval: expected 1 or more seconds")};
+      Battery b;
+      b.name = name, b.cfg = std::move(*cfg), b.time_fmt = std::move(*time_fmt);
+      if (const auto* v = c.section(key)) b.section = *v;
+      bar.modules.push_back(std::move(b));
+      return bar.modules.size() - 1;
+    }
+    if (name.kind == "backlight") {
+      auto cfg = detail::section_with_state_formats<BacklightConfig>(c, key, warnings);
+      if (!cfg) return std::unexpected{cfg.error()};
+      if (auto e = detail::check_formats(c, key, {"", "percent", "icon"})) return std::unexpected{*e};
+      Backlight b;
+      b.name = name, b.cfg = std::move(*cfg);
+      if (const auto* v = c.section(key)) b.section = *v;
+      bar.modules.push_back(std::move(b));
       return bar.modules.size() - 1;
     }
     if (name.kind == "clock") {
@@ -245,6 +336,45 @@ inline void update_clock(Clock& c, std::time_t now) {
         if (f == "icon") return ic;
         if (f == "alt") return o.alt;
         return *json::Number::make(o.percentage, 0);
+      },
+      [](const std::string&) { return std::string{}; }));
+}
+
+// The battery's label: the format its status and state select, Waybar's fields. Empty (the
+// module hidden) without a battery, or when the selected format is empty.
+[[nodiscard]] inline std::string battery_text(const Battery& b) {
+  if (!b.dir) return {};
+  const auto status = status_class(b.info.status);
+  const auto text = pick_format(b.section, status, b.state, b.cfg.format.value_or("{capacity}%"));
+  auto t = format::Template::parse(text);
+  if (!t || text.empty()) return {};  // every format was checked at load; empty hides, as in Waybar
+  std::vector<std::string> alts{status + "-" + b.state, status, b.state};
+  const auto ic = icon(b.cfg.format_icons, b.info.capacity, alts);
+  return markup_to_text(t->render(
+      [&](std::string_view f) -> format::Arg {
+        if (f == "icon") return ic;
+        if (f == "power") return *json::Number::make(b.info.power_uw, -6);
+        if (f == "time") return time_text(b.info.seconds, b.time_fmt);
+        if (f == "cycles") return *json::Number::make(b.info.cycles, 0);
+        if (f == "health") return b.info.health_tenths ? format::Arg{*json::Number::make(*b.info.health_tenths, -1)} : format::Arg{std::string{}};
+        return *json::Number::make(b.info.capacity, 0);  // {} and {capacity}
+      },
+      [](const std::string&) { return std::string{}; }));
+}
+
+[[nodiscard]] inline std::string backlight_text(const Backlight& b) {
+  if (!b.device) return {};
+  const auto percent = backlight_percent(*b.device);
+  const auto state = state_of(b.cfg.states, percent, false);
+  const std::string fallback = b.cfg.format.value_or("{percent}%");
+  const auto chosen = state.empty() ? fallback : pick_format(b.section, state, "", fallback);  // format-<state>
+  auto t = format::Template::parse(chosen);
+  if (!t || chosen.empty()) return {};
+  const auto ic = icon(b.cfg.format_icons, percent, {});
+  return markup_to_text(t->render(
+      [&](std::string_view f) -> format::Arg {
+        if (f == "icon") return ic;
+        return *json::Number::make(percent, 0);  // {} and {percent}
       },
       [](const std::string&) { return std::string{}; }));
 }
@@ -344,6 +474,18 @@ struct Response {
           } else if constexpr (std::is_same_v<T, Language>) {
             w.element = "label";
             w.text = fit(language_text(bar.niri, bar.xkb, m.fmt), m.cfg);
+          } else if constexpr (std::is_same_v<T, Battery>) {
+            w.element = "label";
+            w.text = fit(battery_text(m), m.cfg);
+            if (m.dir) {
+              w.classes.push_back(status_class(m.info.status));
+              if (!m.state.empty()) w.classes.push_back(m.state), window_classes.push_back("battery-" + m.state);
+            }
+          } else if constexpr (std::is_same_v<T, Backlight>) {
+            w.element = "label";
+            w.text = fit(backlight_text(m), m.cfg);
+            if (m.device)
+              if (auto s = state_of(m.cfg.states, backlight_percent(*m.device), false); !s.empty()) w.classes.push_back(std::move(s));
           } else {
             w.element = "label";
             w.text = fit(custom_text(m), m.cfg);

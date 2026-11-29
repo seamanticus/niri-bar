@@ -39,7 +39,7 @@ Waybar setup carries over after renaming: the bar's CSS id is `#niri-bar` (not
 | Fonts | `$XDG_DATA_HOME/fonts` (default `~/.local/share/fonts`), then each `$XDG_DATA_DIRS/fonts` (default `/usr/local/share`, `/usr/share`); matched on the `name` and `OS/2` tables |
 | Volume | pulse protocol over the `pipewire-pulse` socket |
 | Battery | `/sys/class/power_supply`, kernel uevents for status, `interval` for capacity. `bat` / `adapter` select the supply as in Waybar; if unset, the first `Battery` and the first `Mains`/`USB` supply by name |
-| Backlight | `/sys/class/backlight`, `poll()` on `actual_brightness` |
+| Backlight | `/sys/class/backlight` (the named `device`, else the one with the largest `max_brightness`), reread on kernel uevents, which a brightness change sends |
 | Network | rtnetlink, nl80211 over genetlink, `/proc/net/dev` |
 | Power profile | deferred |
 
