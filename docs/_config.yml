@@ -1,6 +1,8 @@
 title: niri-bar
 description: The lightest status bar, made strictly for niri.
 remote_theme: just-the-docs/just-the-docs@v0.10.1
+# Pages live at /install/, not /install.html, so links from the README can use clean paths.
+permalink: pretty
 color_scheme: dark
 search_enabled: true
 heading_anchors: true
@@ -8,7 +10,7 @@ back_to_top: true
 back_to_top_text: "Back to top"
 aux_links:
   "niri-bar on GitHub": "https://github.com/seamanticus/niri-bar"
-footer_content: "niri-bar is free software. Pages are built from the Markdown in <code>docs/</code>."
+footer_content: "niri-bar is MIT licensed. Pages are built from the Markdown in <code>docs/</code>."
 plugins:
   - jekyll-remote-theme
 exclude:

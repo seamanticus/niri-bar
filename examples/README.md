@@ -20,7 +20,8 @@ at compile time that every config and stylesheet here loads with no errors and n
 niri-bar -c examples/synthwave/config.jsonc -s examples/synthwave/style.css
 ```
 
-To check one without starting a bar:
+To check one without starting a bar (`niri-bar-check` comes with a developer build,
+`-DNIRI_BAR_DEVELOPER=ON`):
 
 ```sh
 niri-bar-check examples/synthwave/config.jsonc examples/synthwave/style.css

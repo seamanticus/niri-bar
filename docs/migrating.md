@@ -9,7 +9,8 @@ nav_order: 9
 1. TOC
 {:toc}
 
-Most Waybar setups on niri move over with three changes. Run `niri-bar-check` after
+Most Waybar setups on niri move over with three changes. Run `niri-bar-check` (from a
+[developer build]({% link development.md %}#tools)) after
 each step: every key or CSS property niri-bar will not use is listed with its line.
 
 ## 1. Copy the files
