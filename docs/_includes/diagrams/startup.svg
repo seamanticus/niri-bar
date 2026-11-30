@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 880" width="100%" style="max-width:1140px;height:auto" font-family="'JetBrains Mono','JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font',ui-monospace,monospace" role="img" aria-label="startup">
+<defs><marker id="startup-head-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#7d889c"/></marker><marker id="startup-head-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#a99cf0"/></marker></defs>
+<rect x="0.5" y="0.5" width="1139" height="879" rx="18" fill="#0b0f15" fill-opacity="0.82" stroke="#283040"/>
+<rect x="24" y="82" width="282" height="660" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="40" y="104" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">CONFIG</text>
+<path d="M165,192 L165,218" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M165,296 L165,322" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M165,400 L165,426" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M165,504 L165,530" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M165,608 L165,634" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M165,712 L165,770" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-violet)"/>
+<rect x="294" y="82" width="282" height="660" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="310" y="104" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">STYLE</text>
+<path d="M435,176 L435,202" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M435,280 L435,306" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M435,384 L435,410" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M435,488 L435,770" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-violet)"/>
+<rect x="564" y="82" width="282" height="660" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="580" y="104" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">FONTS</text>
+<path d="M705,192 L705,218" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M705,296 L705,322" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M705,400 L705,770" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-violet)"/>
+<rect x="834" y="82" width="282" height="660" rx="14" fill="#5fd4c4" fill-opacity="0.045" stroke="#5fd4c4" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="850" y="104" font-size="10.5" font-weight="600" fill="#5fd4c4" text-anchor="start" letter-spacing="1.6">SYSTEM</text>
+<path d="M975,192 L975,218" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M975,312 L975,338" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M975,416 L975,442" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M975,520 L975,546" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-dim)"/>
+<path d="M975,624 L975,770" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#startup-head-violet)"/>
+<text x="40" y="44" font-size="19" font-weight="600" fill="#e6edf3" text-anchor="start">Startup</text>
+<text x="40" y="66" font-size="12" font-weight="400" fill="#7d889c" text-anchor="start">Four independent preparations, then the event loop. Any error stops here with file:line:column.</text>
+<rect x="40" y="770" width="1060" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#a99cf0" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="796" font-size="13" font-weight="600" fill="#a99cf0" text-anchor="start">enter the event loop</text>
+<text x="54" y="816" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">poll() until SIGTERM, SIGINT or SIGHUP</text>
+<rect x="40" y="114" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="140" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">find the config</text>
+<text x="54" y="160" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">-c PATH, else config,</text>
+<text x="54" y="176" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">else config.jsonc</text>
+<rect x="40" y="218" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="244" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">json::parse</text>
+<text x="54" y="264" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">JSONC: comments, trailing</text>
+<text x="54" y="280" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">commas, depth &lt;= 16</text>
+<rect x="40" y="322" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="348" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">config::load</text>
+<text x="54" y="368" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">bar settings vs module</text>
+<text x="54" y="384" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">sections; unlisted warns</text>
+<rect x="40" y="426" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="452" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">config::read&lt;T&gt;</text>
+<text x="54" y="472" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">reflection: format-wifi -&gt;</text>
+<text x="54" y="488" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">member format_wifi</text>
+<rect x="40" y="530" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="556" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">modules::build</text>
+<text x="54" y="576" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">checks formats, states,</text>
+<text x="54" y="592" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">intervals; bad field: error</text>
+<rect x="40" y="634" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="660" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">Bar</text>
+<text x="54" y="680" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">13 module kinds in one</text>
+<text x="54" y="696" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">std::variant</text>
+<rect x="310" y="114" width="250" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="324" y="140" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">read style.css</text>
+<text x="324" y="160" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">or -s PATH</text>
+<rect x="310" y="202" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="324" y="228" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">style::parse</text>
+<text x="324" y="248" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">selectors, specificity,</text>
+<text x="324" y="264" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">@define-color, warnings</text>
+<rect x="310" y="306" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="324" y="332" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">defaults under it</text>
+<text x="324" y="352" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">a readable tooltip;</text>
+<text x="324" y="368" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">your rules win ties</text>
+<rect x="310" y="410" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="324" y="436" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">Stylesheet</text>
+<text x="324" y="456" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">matched per widget</text>
+<text x="324" y="472" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">at every redraw</text>
+<rect x="580" y="114" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="594" y="140" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">font_dirs()</text>
+<text x="594" y="160" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">$XDG_DATA_HOME/fonts</text>
+<text x="594" y="176" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">$XDG_DATA_DIRS/*/fonts</text>
+<rect x="580" y="218" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="594" y="244" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">text::scan</text>
+<text x="594" y="264" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">every .ttf: family,</text>
+<text x="594" y="280" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">weight, italic</text>
+<rect x="580" y="322" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="594" y="348" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">text::Library</text>
+<text x="594" y="368" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">opens a face on first use:</text>
+<text x="594" y="384" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">mmap, glyph cache</text>
+<rect x="850" y="114" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="864" y="140" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">signals</text>
+<text x="864" y="160" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">blocked, read by signalfd;</text>
+<text x="864" y="176" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">SIGUSR1/2 ignored</text>
+<rect x="850" y="218" width="250" height="94" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="864" y="244" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">timerfds</text>
+<text x="864" y="264" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">wall: the clock&#x27;s tick</text>
+<text x="864" y="280" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">boot: every interval</text>
+<text x="864" y="296" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">monotonic: hover delay</text>
+<rect x="850" y="338" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="864" y="364" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">niri EventStream</text>
+<text x="864" y="384" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">$NIRI_SOCKET, and the xkb</text>
+<text x="864" y="400" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">registry for layouts</text>
+<rect x="850" y="442" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="864" y="468" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">Wayland</text>
+<text x="864" y="488" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">registry, layer shell,</text>
+<text x="864" y="504" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">one bar per output</text>
+<rect x="850" y="546" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="864" y="572" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">modules start</text>
+<text x="864" y="592" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">battery, pulse, rtnetlink,</text>
+<text x="864" y="608" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">uevents; scripts begin</text>
+<text x="570" y="862" font-size="11" font-weight="400" fill="#7d889c" text-anchor="middle">errors stop the bar; warnings are printed and it starts anyway</text>
+</svg>

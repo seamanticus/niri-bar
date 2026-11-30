@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1190 850" width="100%" style="max-width:1190px;height:auto" font-family="'JetBrains Mono','JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font',ui-monospace,monospace" role="img" aria-label="overview">
+<defs><marker id="overview-head-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#f2c46d"/></marker><marker id="overview-head-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#7d889c"/></marker><marker id="overview-head-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#8fd694"/></marker><marker id="overview-head-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#5fd4c4"/></marker><marker id="overview-head-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#a99cf0"/></marker></defs>
+<rect x="0.5" y="0.5" width="1189" height="849" rx="18" fill="#0b0f15" fill-opacity="0.82" stroke="#283040"/>
+<rect x="324" y="86" width="622" height="124" rx="14" fill="#f2c46d" fill-opacity="0.045" stroke="#f2c46d" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="340" y="108" font-size="10.5" font-weight="600" fill="#f2c46d" text-anchor="start" letter-spacing="1.6">STARTUP - READ ONCE</text>
+<rect x="24" y="240" width="282" height="574" rx="14" fill="#5fd4c4" fill-opacity="0.045" stroke="#5fd4c4" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="40" y="262" font-size="10.5" font-weight="600" fill="#5fd4c4" text-anchor="start" letter-spacing="1.6">SOURCES</text>
+<path d="M290,309 L315,309" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M290,399 L315,399" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M290,489 L315,489" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M290,579 L315,579" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M290,669 L315,669" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M290,759 L315,759" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M315,309 L315,759" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round"/>
+<rect x="324" y="240" width="302" height="574" rx="14" fill="#a99cf0" fill-opacity="0.045" stroke="#a99cf0" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="340" y="262" font-size="10.5" font-weight="600" fill="#a99cf0" text-anchor="start" letter-spacing="1.6">EVENT LOOP - ONE THREAD</text>
+<path d="M315,317 L340,317" fill="none" stroke="#5fd4c4" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-teal)"/>
+<path d="M475,364 L475,394" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-violet)"/>
+<path d="M475,504 L475,534" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-violet)"/>
+<path d="M340,681 L330,681 L330,345 L340,345" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-violet)"/>
+<rect x="644" y="240" width="302" height="574" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="660" y="262" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">RENDERING - WHEN STALE</text>
+<path d="M795,364 L795,394" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-dim)"/>
+<path d="M795,472 L795,502" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-dim)"/>
+<path d="M795,580 L795,610" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-dim)"/>
+<path d="M610,573 L636,573 L636,317 L660,317" fill="none" stroke="#f2c46d" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-amber)"/>
+<path d="M660,656 L640,656 L640,681 L610,681" fill="none" stroke="#a99cf0" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-violet)"/>
+<path d="M433,194 L433,240" fill="none" stroke="#f2c46d" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-amber)"/>
+<path d="M635,194 L635,225 L780,225 L780,240" fill="none" stroke="#f2c46d" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-amber)"/>
+<path d="M837,194 L837,240" fill="none" stroke="#f2c46d" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-amber)"/>
+<rect x="964" y="590" width="202" height="118" rx="14" fill="#8fd694" fill-opacity="0.045" stroke="#8fd694" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="980" y="612" font-size="10.5" font-weight="600" fill="#8fd694" text-anchor="start" letter-spacing="1.6">SCREEN</text>
+<path d="M930,659 L980,659" fill="none" stroke="#8fd694" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#overview-head-green)"/>
+<text x="40" y="44" font-size="19" font-weight="600" fill="#e6edf3" text-anchor="start">niri-bar at a glance</text>
+<text x="40" y="66" font-size="12" font-weight="400" fill="#7d889c" text-anchor="start">Read once at startup; then one thread sleeps in poll() and redraws only what changed.</text>
+<rect x="340" y="116" width="186" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="354" y="142" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">config.jsonc</text>
+<text x="354" y="162" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">JSONC parser</text>
+<text x="354" y="178" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">reflection -&gt; structs</text>
+<rect x="542" y="116" width="186" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="556" y="142" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">style.css</text>
+<text x="556" y="162" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">CSS subset parser</text>
+<text x="556" y="178" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">-&gt; Stylesheet</text>
+<rect x="744" y="116" width="186" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="758" y="142" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">fonts</text>
+<text x="758" y="162" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">~/.local/share/fonts</text>
+<text x="758" y="178" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">TrueType, mmap&#x27;d</text>
+<rect x="40" y="270" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="296" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">Wayland socket</text>
+<text x="54" y="316" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">niri as compositor:</text>
+<text x="54" y="332" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">configure, release, pointer</text>
+<rect x="40" y="360" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="386" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">niri IPC</text>
+<text x="54" y="406" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">EventStream: workspaces,</text>
+<text x="54" y="422" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">windows, keyboard layouts</text>
+<rect x="40" y="450" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="476" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">Kernel</text>
+<text x="54" y="496" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">/sys, /proc, uevents,</text>
+<text x="54" y="512" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">rtnetlink, nl80211</text>
+<rect x="40" y="540" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="566" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">PulseAudio server</text>
+<text x="54" y="586" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">sinks, sources, volume</text>
+<text x="54" y="602" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">(pipewire-pulse too)</text>
+<rect x="40" y="630" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="656" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">Scripts</text>
+<text x="54" y="676" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">custom/* stdout, one</text>
+<text x="54" y="692" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">pipe per running script</text>
+<rect x="40" y="720" width="250" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#5fd4c4" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="746" font-size="13" font-weight="600" fill="#5fd4c4" text-anchor="start">Timers and signals</text>
+<text x="54" y="766" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">timerfd: wall, boot, hover</text>
+<text x="54" y="782" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">signalfd: CHLD, RTMIN+N</text>
+<rect x="340" y="270" width="270" height="94" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#a99cf0" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="354" y="296" font-size="13" font-weight="600" fill="#a99cf0" text-anchor="start">poll()</text>
+<text x="354" y="316" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">sleeps until a file</text>
+<text x="354" y="332" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">descriptor is ready:</text>
+<text x="354" y="348" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">no busy loop, no threads</text>
+<rect x="340" y="394" width="270" height="110" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#a99cf0" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="354" y="420" font-size="13" font-weight="600" fill="#a99cf0" text-anchor="start">protocol clients</text>
+<text x="354" y="440" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">bytes in, requests out</text>
+<text x="354" y="456" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">wl::Client  niri::State</text>
+<text x="354" y="472" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">pulse::Client  net::Client</text>
+<text x="354" y="488" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">modules::Script</text>
+<rect x="340" y="534" width="270" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="354" y="560" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">module state</text>
+<text x="354" y="580" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">13 module kinds</text>
+<text x="354" y="596" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">a change marks it stale</text>
+<rect x="340" y="642" width="270" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#a99cf0" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="354" y="668" font-size="13" font-weight="600" fill="#a99cf0" text-anchor="start">next deadlines</text>
+<text x="354" y="688" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">earliest due time -&gt;</text>
+<text x="354" y="704" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">two timerfds, then poll</text>
+<rect x="660" y="270" width="270" height="94" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="296" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">styled tree</text>
+<text x="674" y="316" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">modules -&gt; widgets</text>
+<text x="674" y="332" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">CSS cascade, :hover</text>
+<text x="674" y="348" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">skip if unchanged</text>
+<rect x="660" y="394" width="270" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="420" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">layout and text</text>
+<text x="674" y="440" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">boxes left, center, right</text>
+<text x="674" y="456" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">markup -&gt; runs -&gt; glyphs</text>
+<rect x="660" y="502" width="270" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="528" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">software painter</text>
+<text x="674" y="548" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">premultiplied ARGB</text>
+<text x="674" y="564" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">rounded borders, gradients</text>
+<rect x="660" y="610" width="270" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="674" y="636" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">shm buffers</text>
+<text x="674" y="656" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">sealed memfd, 2 frames</text>
+<text x="674" y="672" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">attach, damage, commit</text>
+<rect x="980" y="620" width="170" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#8fd694" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="994" y="646" font-size="13" font-weight="600" fill="#8fd694" text-anchor="start">niri</text>
+<text x="994" y="666" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">a layer-shell bar</text>
+<text x="994" y="682" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">on every output</text>
+</svg>

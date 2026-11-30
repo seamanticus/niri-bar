@@ -29,3 +29,5 @@ Third-party files keep their own licences, stated in each file:
 - tests/text_fixture.hpp: contains a subset of JetBrains Mono (Nerd Font
   patched), under the SIL Open Font License 1.1. It is test data and is not
   part of the niri-bar binary.
+- docs/assets/fonts/*.woff2: JetBrains Mono, used by the documentation site,
+  under the SIL Open Font License 1.1 (docs/assets/fonts/OFL.txt).

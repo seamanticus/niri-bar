@@ -1,6 +1,7 @@
 ---
 title: Design
 nav_order: 10
+has_children: true
 ---
 
 # Design
@@ -12,6 +13,28 @@ nav_order: 10
 niri-bar follows one rule: **do one thing, and do it as well as it can be done.** The
 one thing is a status bar for niri, compatible with the Waybar configs people already
 have. Everything else follows from taking that rule seriously.
+
+## How it works
+
+<div class="niri-bar-diagram" markdown="0">
+{% include diagrams/overview.svg %}
+</div>
+
+At startup niri-bar reads its config, stylesheet and fonts once. From then on a single
+thread sleeps in `poll()` on every source it listens to. A ready source is handed to a
+protocol client that turns bytes into module state; if what a bar shows changed, that
+bar is styled, laid out, painted into shared memory and committed to niri. Then the next
+deadline is armed and the thread sleeps again.
+
+Each part, closer up:
+
+| Page | Shows |
+|---|---|
+| [Startup]({{ site.baseurl }}{% link design/startup.md %}) | config, style and fonts loaded; sockets and timers opened |
+| [Event loop]({{ site.baseurl }}{% link design/event-loop.md %}) | every file descriptor, its handler and its effect |
+| [Rendering]({{ site.baseurl }}{% link design/rendering.md %}) | from a changed module to pixels on screen |
+| [Input and tooltips]({{ site.baseurl }}{% link design/input.md %}) | hovering, clicking, scrolling |
+| [Modules and sources]({{ site.baseurl }}{% link design/sources.md %}) | where each module's data comes from |
 
 ## Why only niri
 

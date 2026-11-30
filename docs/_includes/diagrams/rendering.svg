@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 910" width="100%" style="max-width:1180px;height:auto" font-family="'JetBrains Mono','JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font',ui-monospace,monospace" role="img" aria-label="rendering">
+<defs><marker id="rendering-head-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#f2c46d"/></marker><marker id="rendering-head-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#79b8ff"/></marker><marker id="rendering-head-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#7d889c"/></marker></defs>
+<rect x="0.5" y="0.5" width="1179" height="909" rx="18" fill="#0b0f15" fill-opacity="0.82" stroke="#283040"/>
+<path d="M220,152 L220,176" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,254 L220,278" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,356 L220,380" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,442 L220,466" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,544 L220,568" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,662 L220,686" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M220,764 L220,788" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M400,411 L450,411" fill="none" stroke="#f2c46d" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-amber)"/>
+<rect x="684" y="90" width="472" height="386" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="700" y="112" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">TEXT</text>
+<path d="M920,182 L920,202" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M920,264 L920,284" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M920,362 L920,382" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<rect x="684" y="506" width="472" height="312" rx="14" fill="#79b8ff" fill-opacity="0.045" stroke="#79b8ff" stroke-opacity="0.28" stroke-dasharray="4 5"/>
+<text x="700" y="528" font-size="10.5" font-weight="600" fill="#79b8ff" text-anchor="start" letter-spacing="1.6">PAINTER</text>
+<path d="M920,598 L920,618" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M920,696 L920,716" fill="none" stroke="#7d889c" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-dim)"/>
+<path d="M400,604 L660,604 L660,151 L700,151" fill="none" stroke="#79b8ff" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-blue)"/>
+<path d="M400,632 L670,632 L670,567 L700,567" fill="none" stroke="#79b8ff" stroke-opacity="0.85" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#rendering-head-blue)"/>
+<text x="40" y="44" font-size="19" font-weight="600" fill="#e6edf3" text-anchor="start">Rendering</text>
+<text x="40" y="66" font-size="12" font-weight="400" fill="#7d889c" text-anchor="start">Only a bar whose styled widget tree changed is drawn; text and pixels are pure integer code.</text>
+<rect x="40" y="90" width="360" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2899c" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="116" font-size="13" font-weight="600" fill="#f2899c" text-anchor="start">stale</text>
+<text x="54" y="136" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">a module&#x27;s state changed</text>
+<rect x="40" y="176" width="360" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="202" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">modules::tree</text>
+<text x="54" y="222" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">window &gt; box sections &gt; labels</text>
+<text x="54" y="238" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">format -&gt; markup -&gt; min/max-length</text>
+<rect x="40" y="278" width="360" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="304" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">mark_hover + cascade</text>
+<text x="54" y="324" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">the widget under the pointer;</text>
+<text x="54" y="340" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">Stylesheet: specificity, inherit</text>
+<rect x="40" y="380" width="360" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="406" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="start">unchanged?</text>
+<text x="54" y="426" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">equal to what the output shows</text>
+<rect x="40" y="466" width="360" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="492" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">targets()</text>
+<text x="54" y="512" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">configured, dirty, and a buffer</text>
+<text x="54" y="528" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">the compositor has released</text>
+<rect x="40" y="568" width="360" height="94" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="594" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">draw::frame</text>
+<text x="54" y="614" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">to_buffer: logical -&gt; pixels</text>
+<text x="54" y="630" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">measure text, layout::layout</text>
+<text x="54" y="646" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">paint_widget per widget</text>
+<rect x="40" y="686" width="360" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#8fd694" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="712" font-size="13" font-weight="600" fill="#8fd694" text-anchor="start">present</text>
+<text x="54" y="732" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">attach, damage_buffer, viewport</text>
+<text x="54" y="748" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">or buffer_scale, commit</text>
+<rect x="40" y="788" width="360" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#8fd694" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="54" y="814" font-size="13" font-weight="600" fill="#8fd694" text-anchor="start">flush</text>
+<text x="54" y="834" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">sendmsg: requests and the memfd;</text>
+<text x="54" y="850" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">a release frees the buffer</text>
+<rect x="450" y="380" width="190" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#f2c46d" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="545" y="415.5" font-size="13" font-weight="600" fill="#f2c46d" text-anchor="middle">skip the frame</text>
+<rect x="409.55" y="402" width="30.9" height="17" rx="8" fill="#0b0f15" fill-opacity="0.95" stroke="#f2c46d" stroke-opacity="0.35"/>
+<text x="425" y="414.8" font-size="10.5" font-weight="400" fill="#f2c46d" text-anchor="middle">yes</text>
+<text x="230" y="458" font-size="11" font-weight="400" fill="#7d889c" text-anchor="start">no</text>
+<rect x="700" y="120" width="440" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="146" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">markup::parse</text>
+<text x="714" y="166" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">Pango subset -&gt; attributed runs</text>
+<rect x="700" y="202" width="440" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="228" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">Library::get</text>
+<text x="714" y="248" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">family, weight, italic -&gt; a face</text>
+<rect x="700" y="284" width="440" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="310" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">Typeface</text>
+<text x="714" y="330" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">mmap&#x27;d TrueType: cmap, glyf, hmtx</text>
+<text x="714" y="346" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">advances -&gt; glyph positions</text>
+<rect x="700" y="382" width="440" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="408" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">rasterize</text>
+<text x="714" y="428" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">outline -&gt; exact integer coverage</text>
+<text x="714" y="444" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">cached per (glyph, size)</text>
+<rect x="700" y="536" width="440" height="62" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="562" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">Canvas</text>
+<text x="714" y="582" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">premultiplied ARGB8888 in shm</text>
+<rect x="700" y="618" width="440" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="644" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">draw_box</text>
+<text x="714" y="664" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">background, linear-gradient,</text>
+<text x="714" y="680" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">borders, rounded coverage 4x4</text>
+<rect x="700" y="716" width="440" height="78" rx="10" fill="#151a24" fill-opacity="0.94" stroke="#79b8ff" stroke-opacity="0.55" stroke-width="1.2"/>
+<text x="714" y="742" font-size="13" font-weight="600" fill="#79b8ff" text-anchor="start">blend / glyph</text>
+<text x="714" y="762" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">Porter-Duff over; opaque and</text>
+<text x="714" y="778" font-size="11.5" font-weight="400" fill="#c9d1df" text-anchor="start">empty pixels skip the math</text>
+<rect x="641.4" y="291" width="37.2" height="17" rx="8" fill="#0b0f15" fill-opacity="0.95" stroke="#79b8ff" stroke-opacity="0.35"/>
+<text x="660" y="303.8" font-size="10.5" font-weight="400" fill="#79b8ff" text-anchor="middle">text</text>
+<text x="1156" y="846" font-size="11" font-weight="400" fill="#7d889c" text-anchor="end">every check of this code is a static_assert</text>
+</svg>

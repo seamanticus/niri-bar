@@ -4,8 +4,6 @@
 
 **The lightest status bar, made purely for [niri](https://github.com/YaLTeR/niri).**
 
-Your Waybar config. A fraction of the cost. Nothing else.
-
 [Documentation](https://seamanticus.github.io/niri-bar/) |
 [Install](https://seamanticus.github.io/niri-bar/install/) |
 [Migrate from Waybar](https://seamanticus.github.io/niri-bar/migrating/) |
@@ -140,7 +138,7 @@ sed -i 's/#waybar/#niri-bar/g' ~/.config/niri-bar/style.css
 Or start from one of the [six example bars](examples/): brutalist, synthwave, paper,
 terminal, aurora and tide.
 
-The test suite, `niri-bar-check`, optimisation levels and debug builds are in
+Building the tests and tools, optimisation levels, sanitizers and fixtures are covered in
 [Development builds](https://seamanticus.github.io/niri-bar/development/).
 
 ## What it does not do
@@ -149,21 +147,6 @@ A tray, MPRIS, Bluetooth and power profiles live on D-Bus; animations wake the C
 sixty times a second; complex text shaping needs HarfBuzz; other compositors need
 other bars. niri-bar leaves these out on purpose, and a `custom/*` script bridges
 most of them. [Design](https://seamanticus.github.io/niri-bar/design/) explains each choice.
-
-## Repository
-
-| Path | |
-| --- | --- |
-| `src/` | the bar: `main.cpp` and header-only components, most of them `constexpr` |
-| `tests/` | compile-time test suite; `tests/data/` holds a real Waybar config and stylesheet |
-| `examples/` | six complete bars, validated at build time |
-| `docs/` | the documentation site (GitHub Pages) |
-| `bench/` | `measure.sh` (side by side with Waybar) and `profile.sh` (perf and strace) |
-| `tools/` | `niri-bar-check`, and probes for the rasteriser, Wayland and PulseAudio |
-| `protocols/` | the Wayland protocol XML that `src/wl/protocol.hpp` is checked against |
-
-Building the tests and tools, optimisation levels, sanitizers and fixtures are covered in
-[Development builds](https://seamanticus.github.io/niri-bar/development/).
 
 ## License
 
