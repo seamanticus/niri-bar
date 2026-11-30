@@ -28,9 +28,9 @@ anything else, and niri-bar rereads at once. There is no polling by default.
 |---|---|---|
 | `device` | the largest `max_brightness` | The device under `/sys/class/backlight`, e.g. `amdgpu_bl1`, `intel_backlight`. |
 | `interval` | none | Also reread every this many seconds. Only needed if a driver does not send uevents. |
-| `states` | none | Named thresholds, see [States]({% link configuration.md %}#states). |
+| `states` | none | Named thresholds, see [States]({{ site.baseurl }}{% link configuration.md %}#states). |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 niri-bar does not change brightness itself; use `on-scroll-*` with `brightnessctl` or
 `light`, as in Waybar.
 

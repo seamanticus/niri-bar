@@ -22,7 +22,7 @@ The active keyboard layout, kept current from niri's event stream.
 |---|---|---|
 | `format` | `"{}"` | The text. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 Switching layouts is done with commands, as above.
 
 ## Format fields

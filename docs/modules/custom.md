@@ -7,7 +7,7 @@ nav_order: 12
 # custom/*
 
 The output of a script. This is how niri-bar covers everything it does not do
-itself: weather, updates, a crypto price, a VPN indicator. See [Scripts]({% link scripts.md %})
+itself: weather, updates, a crypto price, a VPN indicator. See [Scripts]({{ site.baseurl }}{% link scripts.md %})
 for patterns and for writing scripts that are cheap to run.
 
 ```jsonc
@@ -46,7 +46,7 @@ so a command that hangs (a network call with no timeout) cannot freeze the modul
 | `exec-on-event` | `true` | After an `on-click*` or `on-scroll-*` command runs, run `exec` again. |
 | `format` | `"{}"` | The text. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 `exec-if`, `restart-interval` and `hide-empty-text` are not read.
 
 ## Output

@@ -26,7 +26,7 @@ The focused window's title, kept current from niri's event stream.
 | `icon`, `icon-size` | - | Accepted for compatibility; app icons are not drawn. |
 | `rewrite` | - | Not supported: a non-empty object is a warning, and titles are shown as they are. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 `max-length` is the usual way to keep long titles in check.
 
 ## Format fields

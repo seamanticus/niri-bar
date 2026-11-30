@@ -45,7 +45,7 @@ reconnected.
 | `states` | none | Named thresholds on the volume; the lowest matching one wins. |
 | `format-muted`, `format-bluetooth`, `format-bluetooth-muted`, `format-<state>`... | - | See below. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 
 ## Which format
 

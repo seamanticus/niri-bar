@@ -14,9 +14,9 @@ uses a fraction of the resources: about **15x less private memory**, **less CPU*
 **one thread** instead of twenty, and **no shared libraries** beyond the C and C++
 runtimes.
 
-[Install]({% link install.md %}){: .btn .btn-primary .mr-2 }
-[Migrate from Waybar]({% link migrating.md %}){: .btn .mr-2 }
-[Gallery]({% link gallery.md %}){: .btn }
+[Install]({{ site.baseurl }}{% link install.md %}){: .btn .btn-primary .mr-2 }
+[Migrate from Waybar]({{ site.baseurl }}{% link migrating.md %}){: .btn .mr-2 }
+[Gallery]({{ site.baseurl }}{% link gallery.md %}){: .btn }
 
 ---
 
@@ -32,7 +32,7 @@ runtimes.
 | Binary | ~500 KB | 3.3 MB |
 | Shared libraries | 5 (libc, libm, libstdc++, libgcc_s, ld.so) | 115 |
 
-The method behind these numbers is on [Benchmarks]({% link benchmarks.md %}).
+The method behind these numbers is on [Benchmarks]({{ site.baseurl }}{% link benchmarks.md %}).
 
 ## What it is
 
@@ -54,11 +54,11 @@ The method behind these numbers is on [Benchmarks]({% link benchmarks.md %}).
 
 It does one thing. There is no tray, no MPRIS, no D-Bus client, no animations, no
 complex-script text shaping and no support for other compositors. Those are design
-decisions, not a to-do list; see [Design]({% link design.md %}).
+decisions, not a to-do list; see [Design]({{ site.baseurl }}{% link design.md %}).
 
 ## Where to go next
 
-- [Install]({% link install.md %}): build it, run it at niri startup.
-- [Configuration]({% link configuration.md %}): the bar settings and how modules are listed.
-- [Modules]({% link modules/index.md %}): every module, every key, every format field.
-- [Styling]({% link styling.md %}): the CSS that niri-bar understands, and the widget tree it styles.
+- [Install]({{ site.baseurl }}{% link install.md %}): build it, run it at niri startup.
+- [Configuration]({{ site.baseurl }}{% link configuration.md %}): the bar settings and how modules are listed.
+- [Modules]({{ site.baseurl }}{% link modules/index.md %}): every module, every key, every format field.
+- [Styling]({{ site.baseurl }}{% link styling.md %}): the CSS that niri-bar understands, and the widget tree it styles.

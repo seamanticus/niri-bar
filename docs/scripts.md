@@ -5,7 +5,7 @@ nav_order: 8
 
 # Scripts
 
-`custom/*` modules run your scripts; the [module page]({% link modules/custom.md %}) has
+`custom/*` modules run your scripts; the [module page]({{ site.baseurl }}{% link modules/custom.md %}) has
 every key. This page is about writing scripts that look good and cost little.
 
 ## Pick the right mode

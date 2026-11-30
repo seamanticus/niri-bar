@@ -40,7 +40,7 @@ The time, in `strftime` syntax, with an optional calendar in its tooltip.
 | `calendar` | see below | How `{calendar}` looks. |
 | `actions` | none | What clicks and scrolls do to the calendar. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 A click or scroll with a calendar action opens the tooltip if it is closed.
 
 ## Ticking

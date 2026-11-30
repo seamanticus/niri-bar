@@ -2,7 +2,7 @@
 
 # niri-bar
 
-**The lightest status bar, made strictly for [niri](https://github.com/YaLTeR/niri).**
+**The lightest status bar, made purely for [niri](https://github.com/YaLTeR/niri).**
 
 Your Waybar config. A fraction of the cost. Nothing else.
 
@@ -32,7 +32,7 @@ Measured side by side on the same machine, with **the same config and the same
 stylesheet**, idle:
 
 | | **niri-bar** | Waybar |
-|---|---:|---:|
+| --- | ---: | ---: |
 | Private memory | **0.8 MB** | 11.9 MB |
 | Proportional memory (PSS) | **4.6 MB** | 33.1 MB |
 | Idle CPU | **0.12 %** | 0.18 - 0.30 % |
@@ -113,6 +113,8 @@ Modules: `niri/workspaces`, `niri/window`, `niri/language`, `clock`, `battery`,
 
 Requires **GCC 16** and **CMake 3.30**. Nothing else.
 
+1. The following builds the static binary and installs it in `/usr/local/bin/niri-bar`.
+
 ```sh
 git clone https://github.com/seamanticus/niri-bar
 cd niri-bar
@@ -120,14 +122,13 @@ cmake -B build && cmake --build build
 sudo cmake --install build
 ```
 
-That builds only the bar and installs it as `/usr/local/bin/niri-bar`. Then add it to
-`~/.config/niri/config.kdl`:
+1. Add it to your Niri config at `~/.config/niri/config.kdl`:
 
 ```kdl
 spawn-at-startup "niri-bar"
 ```
 
-and bring your Waybar config along:
+1. Bring your Waybar config along:
 
 ```sh
 mkdir -p ~/.config/niri-bar
@@ -142,7 +143,7 @@ terminal, aurora and tide.
 The test suite, `niri-bar-check`, optimisation levels and debug builds are in
 [Development builds](https://seamanticus.github.io/niri-bar/development/).
 
-## What it will not do
+## What it does not do
 
 A tray, MPRIS, Bluetooth and power profiles live on D-Bus; animations wake the CPU
 sixty times a second; complex text shaping needs HarfBuzz; other compositors need
@@ -152,7 +153,7 @@ most of them. [Design](https://seamanticus.github.io/niri-bar/design/) explains 
 ## Repository
 
 | Path | |
-|---|---|
+| --- | --- |
 | `src/` | the bar: `main.cpp` and header-only components, most of them `constexpr` |
 | `tests/` | compile-time test suite; `tests/data/` holds a real Waybar config and stylesheet |
 | `examples/` | six complete bars, validated at build time |

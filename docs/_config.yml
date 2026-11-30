@@ -3,6 +3,8 @@ description: The lightest status bar, made strictly for niri.
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 # Pages live at /install/, not /install.html, so links from the README can use clean paths.
 permalink: pretty
+# A project site lives under /niri-bar/; GitHub Pages runs Jekyll 3, whose {% link %} omits it.
+baseurl: "/niri-bar"
 color_scheme: dark
 search_enabled: true
 heading_anchors: true

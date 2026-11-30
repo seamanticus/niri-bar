@@ -120,7 +120,7 @@ starts from a dark default and lays your rules over it:
 tooltip { background-color: rgba(30, 30, 30, 0.9); color: #ffffff; border-radius: 4px; padding: 6px; }
 ```
 
-See [Tooltips]({% link tooltips.md %}).
+See [Tooltips]({{ site.baseurl }}{% link tooltips.md %}).
 
 ## Example
 
@@ -141,4 +141,4 @@ window#niri-bar { background-color: @bg; color: @fg; border-bottom: 1px solid #3
 #battery.critical:not(.charging) { color: @red; font-weight: bold; }
 ```
 
-The [gallery]({% link gallery.md %}) has six complete stylesheets.
+The [gallery]({{ site.baseurl }}{% link gallery.md %}) has six complete stylesheets.

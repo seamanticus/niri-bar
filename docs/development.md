@@ -9,7 +9,7 @@ nav_order: 11
 1. TOC
 {:toc}
 
-The [Install]({% link install.md %}) build makes one thing: the bar, at `-Os` with
+The [Install]({{ site.baseurl }}{% link install.md %}) build makes one thing: the bar, at `-Os` with
 link-time optimisation. Everything here is for people who work on niri-bar or want to
 tune their build.
 
@@ -125,7 +125,7 @@ cmake --build build-asan --target niri-bar
 ## Profiling
 
 `bench/` has two scripts that read only `/proc` and need no special permissions; see
-[Benchmarks]({% link benchmarks.md %}).
+[Benchmarks]({{ site.baseurl }}{% link benchmarks.md %}).
 
 ```sh
 bench/measure.sh 120                    # niri-bar and Waybar side by side

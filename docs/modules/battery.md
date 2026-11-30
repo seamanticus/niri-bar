@@ -44,13 +44,13 @@ A short `interval` costs more than it looks.
 | `design-capacity` | `false` | Show the charge against the design capacity rather than the current full capacity. |
 | `full-at` | none | Treat this charge (1-99) as full and scale to it, for batteries limited by a charge threshold. |
 | `full-at-plugged` | `false` | Show `Plugged` rather than `Full` while on mains. |
-| `states` | none | Named thresholds, the lowest matching one wins, see [States]({% link configuration.md %}#states). |
+| `states` | none | Named thresholds, the lowest matching one wins, see [States]({{ site.baseurl }}{% link configuration.md %}#states). |
 | `events` | none | Commands run on changes, see below. |
 | `format-time` | `"{H} h {M} min"` | How `{time}` and `{timeTo}` write a duration: `{H}` hours, `{M}` minutes of the hour, `{m}` the same, zero-padded to two digits. Empty under a minute. |
 | `format-eta` | `"{:%H:%M}"` | How `{eta}` writes the clock time it empties or fills. |
 | `format-<status>`, `format-<state>`, `format-<status>-<state>` | - | Chosen in that order, most specific first. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 
 ## Format fields
 

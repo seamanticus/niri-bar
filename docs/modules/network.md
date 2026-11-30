@@ -44,7 +44,7 @@ after two intervals, so the module cannot get stuck.
 | `format-<status>` | - | `format-wifi`, `format-ethernet`, `format-linked`, `format-disconnected`. |
 | `tooltip-format-<status>` | - | The same, for the tooltip. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 An empty `format-disconnected` hides the module while offline.
 
 ## Status

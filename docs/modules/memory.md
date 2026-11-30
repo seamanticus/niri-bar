@@ -24,7 +24,7 @@ RAM and swap from `/proc/meminfo`.
 | `unit` | `"GiB"` | The unit of the size fields: `B`, `kB`, `kiB`, `MB`, `MiB`, `GB`, `GiB`, `TB`, `TiB`. |
 | `states` | none | Named thresholds on the percentage used. |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 
 ## Format fields
 

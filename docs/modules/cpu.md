@@ -21,9 +21,9 @@ Processor usage from `/proc/stat`, with load averages and frequencies on request
 | Key | Default | Meaning |
 |---|---|---|
 | `interval` | `10` | Seconds between samples. |
-| `states` | none | Named thresholds on total usage, see [States]({% link configuration.md %}#states). |
+| `states` | none | Named thresholds on total usage, see [States]({{ site.baseurl }}{% link configuration.md %}#states). |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 
 ## Format fields
 

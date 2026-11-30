@@ -10,7 +10,7 @@ nav_order: 9
 {:toc}
 
 Most Waybar setups on niri move over with three changes. Run `niri-bar-check` (from a
-[developer build]({% link development.md %}#tools)) after
+[developer build]({{ site.baseurl }}{% link development.md %}#tools)) after
 each step: every key or CSS property niri-bar will not use is listed with its line.
 
 ## 1. Copy the files
@@ -78,6 +78,6 @@ and work through what it reports.
 
 `tray`, `mpris`, `bluetooth`, `idle_inhibitor`, `power-profiles-daemon`,
 `wireplumber`, `privacy`, `disk` and the other modules listed on
-[Modules]({% link modules/index.md %}#not-provided), `include`, `format-alt`, and the
-`drawer` group. A `custom/*` script covers most of them; [Scripts]({% link scripts.md %})
+[Modules]({{ site.baseurl }}{% link modules/index.md %}#not-provided), `include`, `format-alt`, and the
+`drawer` group. A `custom/*` script covers most of them; [Scripts]({{ site.baseurl }}{% link scripts.md %})
 shows how.

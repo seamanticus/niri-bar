@@ -49,7 +49,7 @@ A warning at startup says if no sensor matches.
 | `warning-threshold` | none | At or above this, `.warning` and `format-warning`. |
 | the sensor keys above | | |
 
-Plus the [label keys]({% link configuration.md %}#keys-every-label-module-accepts).
+Plus the [label keys]({{ site.baseurl }}{% link configuration.md %}#keys-every-label-module-accepts).
 
 ## Format fields
 

@@ -28,7 +28,7 @@ sudo cmake --install build
 
 This builds only the bar, optimised for size (about 500 KB), and installs it as
 `/usr/local/bin/niri-bar`. The test suite, the tools and other build options are on
-[Development builds]({% link development.md %}).
+[Development builds]({{ site.baseurl }}{% link development.md %}).
 
 ## Configure
 
@@ -38,11 +38,11 @@ niri-bar looks for its files in `$XDG_CONFIG_HOME/niri-bar/` (usually
 | File | Purpose |
 |---|---|
 | `config` or `config.jsonc` | The bar and its modules, in Waybar's JSONC format. If both exist, `config` wins. |
-| `style.css` | The stylesheet, in the GTK-CSS subset described on [Styling]({% link styling.md %}). |
+| `style.css` | The stylesheet, in the GTK-CSS subset described on [Styling]({{ site.baseurl }}{% link styling.md %}). |
 
 `config.jsonc` exists so editors recognise the file and lint it as JSON with comments.
 
-Coming from Waybar? Copy your files and read [Migrating]({% link migrating.md %}):
+Coming from Waybar? Copy your files and read [Migrating]({{ site.baseurl }}{% link migrating.md %}):
 
 ```sh
 mkdir -p ~/.config/niri-bar
@@ -51,7 +51,7 @@ cp ~/.config/waybar/style.css ~/.config/niri-bar/style.css
 sed -i 's/#waybar/#niri-bar/g' ~/.config/niri-bar/style.css
 ```
 
-Or start from one of the [example bars]({% link gallery.md %}).
+Or start from one of the [example bars]({{ site.baseurl }}{% link gallery.md %}).
 
 Other paths can be given on the command line:
 
@@ -102,7 +102,7 @@ When niri starts the bar, its standard error ends up in the journal:
 `journalctl --user -b | grep niri-bar`.
 
 To check a config without starting a bar, build `niri-bar-check` (see
-[Development builds]({% link development.md %}#tools)).
+[Development builds]({{ site.baseurl }}{% link development.md %}#tools)).
 
 ## Uninstall
 

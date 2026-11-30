@@ -76,7 +76,7 @@ Every module that draws text (all except `niri/workspaces` and groups) reads the
 | `min-length` | Pad the text to at least this many characters (centred, like GTK). |
 | `max-length` | Cut the text to at most this many characters, ending in `...` (U+2026). |
 | `tooltip` | `false` turns the module's tooltip off. |
-| `tooltip-format` | The tooltip's text. Each module has a default; see [Tooltips]({% link tooltips.md %}). |
+| `tooltip-format` | The tooltip's text. Each module has a default; see [Tooltips]({{ site.baseurl }}{% link tooltips.md %}). |
 | `tooltip-format-<state>` | The tooltip while a state applies. |
 | `on-click`, `on-click-right`, `on-click-middle`, `on-click-backward`, `on-click-forward` | A shell command run on that button. |
 | `on-scroll-up`, `on-scroll-down`, `on-scroll-left`, `on-scroll-right` | A shell command run on scroll. |
@@ -115,7 +115,7 @@ from zero), on every machine.
 **A field a module does not have is an error at startup**, naming the key, line and
 column. A typo such as `{capacty}` cannot silently show nothing.
 
-Format strings are [Pango markup]({% link markup.md %}): `<b>`, `<span color='#f00'>`
+Format strings are [Pango markup]({{ site.baseurl }}{% link markup.md %}): `<b>`, `<span color='#f00'>`
 and the rest work in every format. Text that comes from outside (window titles,
 network names, device descriptions) is escaped before it is inserted, so a title
 containing `<` or `&` shows as written.
